@@ -4,6 +4,11 @@
 #include <stdbool.h>
 #include "config.h"
 
+typedef struct {
+	int x;
+	int y;
+} WorldTile;
+
 extern int worldMap[MAP_WIDTH][MAP_HEIGHT];
 
 /**
@@ -24,5 +29,14 @@ int world_get_tile(int x, int y);
  * \returns true if the tile is blocking, false otherwise.
  */
 bool world_is_blocking(int x, int y);
+
+/**
+ * Collect empty (non-blocking) tiles from the world map.
+ *
+ * \param outTiles Output array for tile coordinates. Can be NULL to only count.
+ * \param maxTiles Capacity of outTiles.
+ * \returns Number of tiles written to outTiles.
+ */
+int world_get_empty_tiles(WorldTile *outTiles, int maxTiles);
 
 #endif

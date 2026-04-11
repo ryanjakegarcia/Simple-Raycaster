@@ -8,6 +8,37 @@ static Uint32 darken_color(Uint32 color)
 	return (color & 0xff000000) | ((color & 0x00ffffff) >> 1);
 }
 
+static void sort_sprites(
+	const Sprite *sprites,
+	int spriteCount,
+	double xPos,
+	double yPos,
+	int *order,
+	double *dist
+)
+{
+	for (int i = 0; i < spriteCount; i++) {
+		order[i] = i;
+		double dx = xPos - sprites[i].x;
+		double dy = yPos - sprites[i].y;
+		dist[i] = dx * dx + dy * dy;
+	}
+
+	for (int i = 0; i < spriteCount - 1; i++) {
+		for (int j = i + 1; j < spriteCount; j++) {
+			if (dist[i] < dist[j]) {
+				double tmpDist = dist[i];
+				dist[i] = dist[j];
+				dist[j] = tmpDist;
+
+				int tmpOrder = order[i];
+				order[i] = order[j];
+				order[j] = tmpOrder;
+			}
+		}
+	}
+}
+
 void render_walls(
 	Uint32 *buffer,
 	int windowWidth,
@@ -18,7 +49,8 @@ void render_walls(
 	double yDir,
 	double xPlane,
 	double yPlane,
-	Uint32 *textures[NUM_TEX]
+	Uint32 *textures[NUM_TEX],
+	double *zbuffer
 )
 {
 	for(int x = 0; x < windowWidth; x++)
@@ -86,6 +118,11 @@ void render_walls(
 		if(side == 0) perpWallDist = (xLateral - dx);
 		else          perpWallDist = (yLateral - dy);
 
+		if(zbuffer)
+		{
+			zbuffer[x] = perpWallDist;
+		}
+
 		int lineHeight = (int)(windowHeight / perpWallDist);
 
 		int drawStart = -lineHeight / 2 + windowHeight / 2;
@@ -128,4 +165,86 @@ void blit_composite_buffer(
 	if(SDL_MUSTLOCK(canvas)) SDL_LockSurface(canvas);
 	memcpy(canvas->pixels, buffer, (size_t)windowHeight * (size_t)windowWidth * sizeof(Uint32));
 	if(SDL_MUSTLOCK(canvas)) SDL_UnlockSurface(canvas);
+}
+
+void render_sprites(
+	Uint32 *buffer,
+	int windowWidth,
+	int windowHeight,
+	double xPos,
+	double yPos,
+	double xDir,
+	double yDir,
+	double xPlane,
+	double yPlane,
+	const Sprite *sprites,
+	int spriteCount,
+	Uint32 *textures[NUM_TEX],
+	const double *zbuffer
+)
+{
+	if (!sprites || spriteCount <= 0 || !zbuffer) {
+		return;
+	}
+
+	int order[MAX_SPRITES];
+	double dist[MAX_SPRITES];
+	int clampedCount = (spriteCount > MAX_SPRITES) ? MAX_SPRITES : spriteCount;
+	sort_sprites(sprites, clampedCount, xPos, yPos, order, dist);
+
+	for (int i = 0; i < clampedCount; i++) {
+		const Sprite *sprite = &sprites[order[i]];
+		if ((sprite->flags & SPRITE_VISIBLE) == 0) {
+			continue;
+		}
+
+		double spriteX = sprite->x - xPos;
+		double spriteY = sprite->y - yPos;
+
+		double invDet = 1.0 / (xPlane * yDir - xDir * yPlane);
+		double transformX = invDet * (yDir * spriteX - xDir * spriteY);
+		double transformY = invDet * (-yPlane * spriteX + xPlane * spriteY);
+		if (transformY <= 0.0) {
+			continue;
+		}
+
+		int spriteScreenX = (int)((windowWidth / 2.0) * (1.0 + transformX / transformY));
+		int spriteHeight = (int)fabs((windowHeight / transformY) * sprite->size);
+		if (spriteHeight <= 0) {
+			continue;
+		}
+
+		int drawStartY = -spriteHeight / 2 + windowHeight / 2;
+		if (drawStartY < 0) drawStartY = 0;
+		int drawEndY = spriteHeight / 2 + windowHeight / 2;
+		if (drawEndY >= windowHeight) drawEndY = windowHeight - 1;
+
+		int spriteWidth = spriteHeight;
+		int drawStartX = -spriteWidth / 2 + spriteScreenX;
+		if (drawStartX < 0) drawStartX = 0;
+		int drawEndX = spriteWidth / 2 + spriteScreenX;
+		if (drawEndX >= windowWidth) drawEndX = windowWidth - 1;
+
+		if (sprite->texture_id < 0 || sprite->texture_id >= NUM_TEX) {
+			continue;
+		}
+
+		for (int stripe = drawStartX; stripe <= drawEndX; stripe++) {
+			int texX = (int)((stripe - (-spriteWidth / 2 + spriteScreenX)) * TEX_WIDTH / (double)spriteWidth);
+			if (transformY >= zbuffer[stripe]) {
+				continue;
+			}
+
+			for (int y = drawStartY; y <= drawEndY; y++) {
+				int d = (y - windowHeight / 2 + spriteHeight / 2);
+				int texY = (d * TEX_HEIGHT) / spriteHeight;
+				if (texX < 0 || texX >= TEX_WIDTH || texY < 0 || texY >= TEX_HEIGHT) {
+					continue;
+				}
+
+				Uint32 color = textures[sprite->texture_id][TEX_WIDTH * texY + texX];
+				buffer[y * windowWidth + stripe] = color;
+			}
+		}
+	}
 }

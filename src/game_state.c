@@ -5,6 +5,7 @@
 #include <stdio.h>
 
 #include "assets.h"
+#include "world.h"
 
 GameState* game_state_create(GameConfig *cfg)
 {
@@ -69,6 +70,43 @@ GameState* game_state_create(GameConfig *cfg)
 		return NULL;
 	}
 
+    state->zbuffer = malloc((size_t)state->windowWidth * sizeof(*state->zbuffer));
+    if(!state->zbuffer) 
+    {
+        assets_free_textures(state->textures);
+        free(state->buffer);
+        assets_free_font(state->font);
+        SDL_DestroyWindow(state->window);
+        free(state);
+        return NULL;
+    }
+
+	WorldTile emptyTiles[MAX_SPRITES];
+	int emptyCount = world_get_empty_tiles(emptyTiles, MAX_SPRITES);
+	state->sprite_count = (emptyCount >= 2) ? 2 : emptyCount;
+	for (int i = 0; i < state->sprite_count; i++) {
+		int tileIndex = (16 + i * 11) % emptyCount;
+		state->sprites[i].x = (double)emptyTiles[tileIndex].x + 0.5;
+		state->sprites[i].y = (double)emptyTiles[tileIndex].y + 0.5;
+		state->sprites[i].texture_id = i % NUM_TEX;
+		state->sprites[i].size = 1.0;
+		state->sprites[i].flags = SPRITE_VISIBLE;
+	}
+
+	if (state->sprite_count > 0) {
+		double spawnX = state->sprites[0].x - 1.0;
+		double spawnY = state->sprites[0].y;
+		if (world_is_blocking((int)spawnX, (int)spawnY)) {
+			spawnX = state->sprites[0].x + 1.0;
+		}
+		state->player.xPos = spawnX;
+		state->player.yPos = spawnY;
+		state->player.xDir = 1.0;
+		state->player.yDir = 0.0;
+		state->player.xPlane = 0.0;
+		state->player.yPlane = 0.66;
+	}
+
 	return state;
 }
 
@@ -77,6 +115,7 @@ void game_state_destroy(GameState *state)
 	if (!state) return;
 
 	free(state->buffer);
+    free(state->zbuffer);
 	assets_free_textures(state->textures);
 	SDL_DestroyWindow(state->window);
 	assets_free_font(state->font);

@@ -22,4 +22,10 @@
 #define TEX_HEIGHT 64
 #define NUM_TEX 8
 
+//Sprites
+#define MAX_SPRITES 64
+#define SPRITE_VISIBLE  (1u << 0)
+#define SPRITE_SOLID    (1u << 1)
+#define SPRITE_ANIMATED (1u << 2)
+
 #endif

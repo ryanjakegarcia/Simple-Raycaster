@@ -10,9 +10,9 @@
     "texture_directory": "images/"
   },
   "player": {
-    "start_x": 22.0,
-    "start_y": 12.0,
-    "start_dir_x": -1.0,
+    "start_x": 19.5,
+    "start_y": 1.5,
+    "start_dir_x": 1.0,
     "start_dir_y": 0.0,
     "plane_x": 0.0,
     "plane_y": 0.66

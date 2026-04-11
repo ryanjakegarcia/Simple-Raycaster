@@ -8,6 +8,13 @@
 #include "config.h"
 #include "config_types.h"
 
+typedef struct Sprite {
+    double x, y;
+    int texture_id;
+    double size;
+    unsigned int flags;
+}Sprite;
+
 typedef struct PlayerState {
     double xPos, yPos;
     double xDir, yDir;
@@ -46,6 +53,10 @@ typedef struct GameState {
     int windowHeight;
     Uint32 *buffer;
     Uint32 *textures[NUM_TEX];
+
+    Sprite sprites[MAX_SPRITES];
+    int sprite_count;
+    double *zbuffer;
 
     PlayerState player;
     InputState input;

@@ -55,13 +55,26 @@ static void handle_events(GameState *state)
 			case SDL_WINDOWEVENT:
 				switch(event.window.event)
 				{
-					case SDL_WINDOWEVENT_SIZE_CHANGED:
-						SDL_GetWindowSize(state->window, &state->windowWidth, &state->windowHeight);
-						state->canvas = SDL_GetWindowSurface(state->window);
+					case SDL_WINDOWEVENT_SIZE_CHANGED: {
+                        int newWindowHeight, newWindowWidth;
+						SDL_GetWindowSize(state->window, &newWindowWidth, &newWindowHeight);
+						SDL_Surface *newCanvas = SDL_GetWindowSurface(state->window);
+                        Uint32 *newBuffer = malloc((size_t)newWindowHeight * (size_t)newWindowWidth * sizeof(*newBuffer));
+                        double *newZBuffer = malloc((size_t)newWindowWidth * sizeof(*newZBuffer));
+                        if (!newBuffer || !newZBuffer) {
+                            free(newBuffer);
+                            free(newZBuffer);
+                            state->done = true;
+                            break;
+                        }
 						free(state->buffer);
-						state->buffer = malloc((size_t)state->windowHeight * (size_t)state->windowWidth * sizeof(*state->buffer));
-						if(!state->buffer)
-							state->done = true;
+                        free(state->zbuffer);
+						state->buffer       = newBuffer;
+                        state->zbuffer      = newZBuffer;
+                        state->canvas       = newCanvas;
+                        state->windowHeight = newWindowHeight;
+                        state->windowWidth  = newWindowWidth;
+                    }
 						break;
 				}
 				break;
@@ -119,14 +132,16 @@ static void update_player(GameState *state)
 		if(!world_is_blocking((int)state->player.xPos, (int)(state->player.yPos + state->player.yPlane * moveSpeed)))
 			state->player.yPos += state->player.yPlane * moveSpeed;
 	}
+
+	if(state->input.dxYaw != 0.0)
 	{
 		double prevXDir = state->player.xDir;
-		state->player.xDir = state->player.xDir * cos(-state->input.dxYaw) - state->player.yDir * sin(-state->input.dxYaw);
-		state->player.yDir = prevXDir * sin(-state->input.dxYaw) + state->player.yDir * cos(-state->input.dxYaw);
+		state->player.xDir = state->player.xDir * cos(state->input.dxYaw) - state->player.yDir * sin(state->input.dxYaw);
+		state->player.yDir = prevXDir * sin(state->input.dxYaw) + state->player.yDir * cos(state->input.dxYaw);
 
 		double prevXPlane = state->player.xPlane;
-		state->player.xPlane = state->player.xPlane * cos(-state->input.dxYaw) - state->player.yPlane * sin(-state->input.dxYaw);
-		state->player.yPlane = prevXPlane * sin(-state->input.dxYaw) + state->player.yPlane * cos(-state->input.dxYaw);
+		state->player.xPlane = state->player.xPlane * cos(state->input.dxYaw) - state->player.yPlane * sin(state->input.dxYaw);
+		state->player.yPlane = prevXPlane * sin(state->input.dxYaw) + state->player.yPlane * cos(state->input.dxYaw);
 	}
 }
 
@@ -142,7 +157,24 @@ static void render_frame(GameState *state, bool *textRenderErrorLogged)
 		state->player.yDir,
 		state->player.xPlane,
 		state->player.yPlane,
-		state->textures
+		state->textures,
+		state->zbuffer
+	);
+
+	render_sprites(
+		state->buffer,
+		state->windowWidth,
+		state->windowHeight,
+		state->player.xPos,
+		state->player.yPos,
+		state->player.xDir,
+		state->player.yDir,
+		state->player.xPlane,
+		state->player.yPlane,
+		state->sprites,
+		state->sprite_count,
+		state->textures,
+		state->zbuffer
 	);
 
 	char fpsText[64];
@@ -168,12 +200,16 @@ static void render_frame(GameState *state, bool *textRenderErrorLogged)
 		char posText[64];
 		char dirText[64];
 		char cellText[64];
+		char frameTimeText[64];
 		snprintf(posText, sizeof(posText), "Pos: (%.1f, %.1f)", state->player.xPos, state->player.yPos);
 		snprintf(dirText, sizeof(dirText), "Dir: (%.2f, %.2f)", state->player.xDir, state->player.yDir);
 		snprintf(cellText, sizeof(cellText), "Cell: [%d, %d]", (int)state->player.xPos, (int)state->player.yPos);
+		snprintf(frameTimeText, sizeof(frameTimeText), "Frame: %.1f ms", state->timing.frameTime * 1000.0);
+		int timingY = 12 + TTF_FontLineSkip(state->font) * 5;
 		assets_draw_text(state->canvas, state->font, 12, debugY, posText, white);
 		assets_draw_text(state->canvas, state->font, 12, debugY + TTF_FontLineSkip(state->font), dirText, white);
 		assets_draw_text(state->canvas, state->font, 12, debugY + TTF_FontLineSkip(state->font) * 2, cellText, white);
+		assets_draw_text(state->canvas, state->font, 12, timingY, frameTimeText, white);
 	}
 
 	SDL_UpdateWindowSurface(state->window);
@@ -188,6 +224,7 @@ void engine_run(GameState *state)
 	while(!state->done)
 	{
 		handle_events(state);
+        if(state->done) break;
 		update_timing(state);
 		render_frame(state, &textRenderErrorLogged);
 		update_player(state);

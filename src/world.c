@@ -40,3 +40,26 @@ bool world_is_blocking(int x, int y)
 {
 	return world_get_tile(x, y) > 0;
 }
+
+int world_get_empty_tiles(WorldTile *outTiles, int maxTiles)
+{
+  int count = 0;
+
+  for (int y = 0; y < MAP_HEIGHT; y++) {
+    for (int x = 0; x < MAP_WIDTH; x++) {
+      if (world_get_tile(x, y) == 0) {
+        if (outTiles && count < maxTiles) {
+          outTiles[count].x = x;
+          outTiles[count].y = y;
+        }
+        count++;
+      }
+    }
+  }
+
+  if (!outTiles || maxTiles < 0) {
+    return 0;
+  }
+
+  return (count < maxTiles) ? count : maxTiles;
+}
