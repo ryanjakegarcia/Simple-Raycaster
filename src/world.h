@@ -51,6 +51,13 @@ bool world_is_blocking(int x, int y);
 int world_get_wall_height(int x, int y);
 
 /**
+ * Return the highest stacked wall height present in the loaded map.
+ *
+ * \\returns Maximum wall height in tile units, at least 1.
+ */
+int world_get_max_wall_height(void);
+
+/**
  * Load world map tile values from a text file.
  *
  * The loader reads MAP_WIDTH * MAP_HEIGHT integer values from the file.

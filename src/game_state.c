@@ -60,6 +60,20 @@ static void reset_player_to_nearest_empty_tile(GameState *state)
 	state->player.yPos = (double)emptyTiles[spawnIndex].y + 0.5;
 }
 
+static void update_camera_max_from_world(GameState *state)
+{
+	int maxWallHeight = world_get_max_wall_height();
+	if (maxWallHeight < 1) {
+		maxWallHeight = 1;
+	}
+
+	/* camera_z offsets eye height (eyeZ = 0.5 + camera_z), so cap by map ceiling */
+	state->maxCameraZ = (double)maxWallHeight - 0.5;
+	if (state->maxCameraZ < state->minCameraZ) {
+		state->maxCameraZ = state->minCameraZ;
+	}
+}
+
 void game_state_prepare_test_scene(GameState *state, bool resetPlayer)
 {
 	if (!state) {
@@ -141,10 +155,14 @@ bool game_state_load_map_path(GameState *state, const char *path, bool applySpaw
 		return false;
 	}
 
+	update_camera_max_from_world(state);
+	if (state->camera_z > state->maxCameraZ) state->camera_z = state->maxCameraZ;
+
 	if (applySpawnAndReset && hasSpawn) {
 		state->player.xPos = spawnX;
 		state->player.yPos = spawnY;
-		if (spawnZ < state->minCameraZ) spawnZ = state->minCameraZ;
+		double floorMin = (state->minCameraZ < 0.0) ? 0.0 : state->minCameraZ;
+		if (spawnZ < floorMin) spawnZ = floorMin;
 		if (spawnZ > state->maxCameraZ) spawnZ = state->maxCameraZ;
 		state->camera_z = spawnZ;
 	} else if (applySpawnAndReset) {
@@ -292,13 +310,15 @@ GameState* game_state_create(GameConfig *cfg)
 	state->player.pitch = 0.0;
 	state->flySpeed = (cfg->gameplay.fly_speed > 0.0) ? cfg->gameplay.fly_speed : 2.0;
 	state->minCameraZ = cfg->gameplay.min_camera_z;
-	state->maxCameraZ = cfg->gameplay.max_camera_z;
+	state->maxCameraZ = 0.75;
 	state->minPitch = -1.0;
 	state->maxPitch = 1.0;
 	if (state->maxCameraZ <= state->minCameraZ) {
-		state->minCameraZ = -0.75;
+		state->minCameraZ = 0.0;
 		state->maxCameraZ = 0.75;
 	}
+	if (state->minCameraZ < 0.0) state->minCameraZ = 0.0;
+	update_camera_max_from_world(state);
 	if (state->camera_z < state->minCameraZ) state->camera_z = state->minCameraZ;
 	if (state->camera_z > state->maxCameraZ) state->camera_z = state->maxCameraZ;
 

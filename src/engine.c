@@ -190,13 +190,14 @@ static void update_player(GameState *state)
 
 	if (state->noclip) {
 		double flyStep = state->timing.frameTime * state->flySpeed;
+		double floorMin = (state->minCameraZ < 0.0) ? 0.0 : state->minCameraZ;
 		if (state->input.keyFlyUp) {
 			state->camera_z += flyStep;
 		}
 		if (state->input.keyFlyDown) {
 			state->camera_z -= flyStep;
 		}
-		if (state->camera_z < state->minCameraZ) state->camera_z = state->minCameraZ;
+		if (state->camera_z < floorMin) state->camera_z = floorMin;
 		if (state->camera_z > state->maxCameraZ) state->camera_z = state->maxCameraZ;
 	}
 }

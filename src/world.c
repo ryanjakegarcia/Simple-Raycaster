@@ -119,6 +119,24 @@ int world_get_wall_height(int x, int y)
   return worldWallHeights[x][y];
 }
 
+int world_get_max_wall_height(void)
+{
+  if (!worldHeightsInitialized) {
+    world_sync_heights_from_world_map();
+  }
+
+  int maxHeight = 1;
+  for (int x = 0; x < MAP_WIDTH; x++) {
+    for (int y = 0; y < MAP_HEIGHT; y++) {
+      if (worldWallHeights[x][y] > maxHeight) {
+        maxHeight = worldWallHeights[x][y];
+      }
+    }
+  }
+
+  return maxHeight;
+}
+
 bool world_is_blocking(int x, int y)
 {
 	return world_get_tile(x, y) > 0;
