@@ -2,3 +2,4 @@ bin/
 REFACTOR_PLAN.md
 *.log
 .agents/
+benchmarks/

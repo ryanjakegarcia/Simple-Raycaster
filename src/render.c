@@ -1,11 +1,141 @@
 #include "render.h"
 #include <math.h>
 #include <string.h>
+#include <stdlib.h>
 #include "world.h"
 
 static Uint32 darken_color(Uint32 color)
 {
 	return (color & 0xff000000) | ((color & 0x00ffffff) >> 1);
+}
+
+typedef struct {
+	int order;
+	double dist;
+} SpriteSortEntry;
+
+static int compare_sprite_sort_desc(const void *a, const void *b)
+{
+	const SpriteSortEntry *ea = (const SpriteSortEntry *)a;
+	const SpriteSortEntry *eb = (const SpriteSortEntry *)b;
+	if (ea->dist < eb->dist) return 1;
+	if (ea->dist > eb->dist) return -1;
+	return 0;
+}
+
+static int collect_visible_sprites(
+	const Sprite *sprites,
+	int spriteCount,
+	double xPos,
+	double yPos,
+	double xDir,
+	double yDir,
+	double renderDistance,
+	SpriteSortEntry *entries,
+	int maxEntries
+)
+{
+	if (!sprites || !entries || spriteCount <= 0 || maxEntries <= 0) {
+		return 0;
+	}
+
+	const double renderDistanceSq = renderDistance * renderDistance;
+	int visibleCount = 0;
+	for (int i = 0; i < spriteCount && visibleCount < maxEntries; i++) {
+		if ((sprites[i].flags & SPRITE_VISIBLE) == 0) {
+			continue;
+		}
+
+		double dx = sprites[i].x - xPos;
+		double dy = sprites[i].y - yPos;
+		double dist2 = dx * dx + dy * dy;
+		if (dist2 > renderDistanceSq) {
+			continue;
+		}
+
+		double forward = dx * xDir + dy * yDir;
+		if (forward <= 0.0) {
+			continue;
+		}
+
+		/* Broad cone gate: keep sprites near the camera forward vector. */
+		double side = fabs(dx * yDir - dy * xDir);
+		if (side > forward * 2.0) {
+			continue;
+		}
+
+		entries[visibleCount].order = i;
+		entries[visibleCount].dist = dist2;
+		visibleCount += 1;
+	}
+
+	return visibleCount;
+}
+
+static bool compute_floor_visible_span(
+	double rayDirX0,
+	double rayDirY0,
+	double rayDirStepX,
+	double rayDirStepY,
+	double rowDistance,
+	double renderDistance,
+	int windowWidth,
+	int *outStartX,
+	int *outEndX
+)
+{
+	if (!outStartX || !outEndX || windowWidth <= 0 || rowDistance <= 1e-9) {
+		return false;
+	}
+
+	const double invWindowWidth = 1.0 / (double)windowWidth;
+	const double bx = rayDirStepX * invWindowWidth;
+	const double by = rayDirStepY * invWindowWidth;
+	const double k = renderDistance / rowDistance;
+	const double k2 = k * k;
+
+	/* Solve ||(ray0 + b * x)||^2 <= k^2 as a quadratic in x. */
+	const double A = bx * bx + by * by;
+	const double B = 2.0 * (rayDirX0 * bx + rayDirY0 * by);
+	const double C = (rayDirX0 * rayDirX0 + rayDirY0 * rayDirY0) - k2;
+
+	if (A <= 1e-12) {
+		if (C <= 0.0) {
+			*outStartX = 0;
+			*outEndX = windowWidth - 1;
+			return true;
+		}
+		return false;
+	}
+
+	double disc = B * B - 4.0 * A * C;
+	if (disc < 0.0) {
+		return false;
+	}
+
+	double sqrtDisc = sqrt(disc);
+	double x0 = (-B - sqrtDisc) / (2.0 * A);
+	double x1 = (-B + sqrtDisc) / (2.0 * A);
+	if (x0 > x1) {
+		double t = x0;
+		x0 = x1;
+		x1 = t;
+	}
+
+	int startX = (int)ceil(x0);
+	int endX = (int)floor(x1);
+	if (endX < 0 || startX >= windowWidth) {
+		return false;
+	}
+	if (startX < 0) startX = 0;
+	if (endX >= windowWidth) endX = windowWidth - 1;
+	if (startX > endX) {
+		return false;
+	}
+
+	*outStartX = startX;
+	*outEndX = endX;
+	return true;
 }
 
 void render_floor_ceiling(
@@ -35,15 +165,21 @@ void render_floor_ceiling(
 	const double eyeZ = 0.5 + cameraZ;
 	const double floorZ = 0.0;
 	const double ceilZ = 1.0;
+	const double invWindowWidth = 1.0 / (double)windowWidth;
 
 	const double rayDirX0 = xDir - xPlane;
 	const double rayDirY0 = yDir - yPlane;
 	const double rayDirX1 = xDir + xPlane;
 	const double rayDirY1 = yDir + yPlane;
+	const int coarseStride = 2;
 
 	for (int y = 0; y < windowHeight; y++) {
+		Uint32 *row = &buffer[y * windowWidth];
 		double p = (double)(y - center);
 		if (p == 0.0) {
+			for (int x = 0; x < windowWidth; x++) {
+				row[x] = 0xFF000000;
+			}
 			continue;
 		}
 
@@ -56,8 +192,8 @@ void render_floor_ceiling(
 			rowDistance = 1e-6;
 		}
 
-		double stepX = rowDistance * (rayDirX1 - rayDirX0) / windowWidth;
-		double stepY = rowDistance * (rayDirY1 - rayDirY0) / windowWidth;
+		double stepX = rowDistance * (rayDirX1 - rayDirX0) * invWindowWidth;
+		double stepY = rowDistance * (rayDirY1 - rayDirY0) * invWindowWidth;
 
 		double worldX = xPos + rowDistance * rayDirX0;
 		double worldY = yPos + rowDistance * rayDirY0;
@@ -65,27 +201,113 @@ void render_floor_ceiling(
 		if (p > 0.0) {
 			if (rowDistance > renderDistance) {
 				for (int x = 0; x < windowWidth; x++) {
-					buffer[y * windowWidth + x] = 0x000000;
+					row[x] = 0xFF000000;
 				}
 				continue;
 			}
-			for (int x = 0; x < windowWidth; x++) {
-				double fracX = worldX - floor(worldX);
-				double fracY = worldY - floor(worldY);
-				if (fracX < 0.0) fracX += 1.0;
-				if (fracY < 0.0) fracY += 1.0;
+
+			if (windowWidth < 960) {
+				int startX = 0;
+				int endX = windowWidth - 1;
+				if (!compute_floor_visible_span(
+					rayDirX0,
+					rayDirY0,
+					rayDirX1 - rayDirX0,
+					rayDirY1 - rayDirY0,
+					rowDistance,
+					renderDistance,
+					windowWidth,
+					&startX,
+					&endX
+				)) {
+					for (int x = 0; x < windowWidth; x++) {
+						row[x] = 0xFF000000;
+					}
+					continue;
+				}
+
+				for (int x = 0; x < startX; x++) {
+					row[x] = 0xFF000000;
+				}
+				for (int x = endX + 1; x < windowWidth; x++) {
+					row[x] = 0xFF000000;
+				}
+
+				double sampleWorldX = worldX + stepX * (double)startX;
+				double sampleWorldY = worldY + stepY * (double)startX;
+				for (int x = startX; x <= endX; x += coarseStride) {
+					int cellX = (int)sampleWorldX;
+					int cellY = (int)sampleWorldY;
+					if (sampleWorldX < 0.0 && sampleWorldX != (double)cellX) cellX -= 1;
+					if (sampleWorldY < 0.0 && sampleWorldY != (double)cellY) cellY -= 1;
+
+					double fracX = sampleWorldX - (double)cellX;
+					double fracY = sampleWorldY - (double)cellY;
+					int tx = (int)(TEX_WIDTH * fracX);
+					int ty = (int)(TEX_HEIGHT * fracY);
+					if (tx >= TEX_WIDTH) tx = TEX_WIDTH - 1;
+					if (ty >= TEX_HEIGHT) ty = TEX_HEIGHT - 1;
+					Uint32 color = textures[floorTex][TEX_WIDTH * ty + tx];
+					int fillEnd = x + coarseStride - 1;
+					if (fillEnd > endX) fillEnd = endX;
+					for (int fx = x; fx <= fillEnd; fx++) {
+						row[fx] = color;
+					}
+
+					sampleWorldX += stepX * (double)coarseStride;
+					sampleWorldY += stepY * (double)coarseStride;
+				}
+				continue;
+			}
+
+			int startX = 0;
+			int endX = windowWidth - 1;
+			if (!compute_floor_visible_span(
+				rayDirX0,
+				rayDirY0,
+				rayDirX1 - rayDirX0,
+				rayDirY1 - rayDirY0,
+				rowDistance,
+				renderDistance,
+				windowWidth,
+				&startX,
+				&endX
+			)) {
+				for (int x = 0; x < windowWidth; x++) {
+					row[x] = 0xFF000000;
+				}
+				continue;
+			}
+
+			for (int x = 0; x < startX; x++) {
+				row[x] = 0xFF000000;
+			}
+			for (int x = endX + 1; x < windowWidth; x++) {
+				row[x] = 0xFF000000;
+			}
+
+			double sampleWorldX = worldX + stepX * (double)startX;
+			double sampleWorldY = worldY + stepY * (double)startX;
+			for (int x = startX; x <= endX; x++) {
+				int cellX = (int)sampleWorldX;
+				int cellY = (int)sampleWorldY;
+				if (sampleWorldX < 0.0 && sampleWorldX != (double)cellX) cellX -= 1;
+				if (sampleWorldY < 0.0 && sampleWorldY != (double)cellY) cellY -= 1;
+
+				double fracX = sampleWorldX - (double)cellX;
+				double fracY = sampleWorldY - (double)cellY;
 				int tx = (int)(TEX_WIDTH * fracX);
 				int ty = (int)(TEX_HEIGHT * fracY);
 				if (tx >= TEX_WIDTH) tx = TEX_WIDTH - 1;
 				if (ty >= TEX_HEIGHT) ty = TEX_HEIGHT - 1;
-				buffer[y * windowWidth + x] = textures[floorTex][TEX_WIDTH * ty + tx];
+				row[x] = textures[floorTex][TEX_WIDTH * ty + tx];
 
-				worldX += stepX;
-				worldY += stepY;
+				sampleWorldX += stepX;
+				sampleWorldY += stepY;
 			}
 		} else {
 			for (int x = 0; x < windowWidth; x++) {
-				buffer[y * windowWidth + x] = 0x000000;
+				row[x] = 0xFF000000;
 			}
 		}
 	}
@@ -96,29 +318,36 @@ static void sort_sprites(
 	int spriteCount,
 	double xPos,
 	double yPos,
+	double xDir,
+	double yDir,
+	double renderDistance,
 	int *order,
 	double *dist
 )
 {
-	for (int i = 0; i < spriteCount; i++) {
-		order[i] = i;
-		double dx = xPos - sprites[i].x;
-		double dy = yPos - sprites[i].y;
-		dist[i] = dx * dx + dy * dy;
+	SpriteSortEntry entries[MAX_SPRITES];
+	int visibleCount = collect_visible_sprites(
+		sprites,
+		spriteCount,
+		xPos,
+		yPos,
+		xDir,
+		yDir,
+		renderDistance,
+		entries,
+		MAX_SPRITES
+	);
+
+	qsort(entries, (size_t)visibleCount, sizeof(entries[0]), compare_sprite_sort_desc);
+
+	for (int i = 0; i < visibleCount; i++) {
+		order[i] = entries[i].order;
+		dist[i] = entries[i].dist;
 	}
 
-	for (int i = 0; i < spriteCount - 1; i++) {
-		for (int j = i + 1; j < spriteCount; j++) {
-			if (dist[i] < dist[j]) {
-				double tmpDist = dist[i];
-				dist[i] = dist[j];
-				dist[j] = tmpDist;
-
-				int tmpOrder = order[i];
-				order[i] = order[j];
-				order[j] = tmpOrder;
-			}
-		}
+	for (int i = visibleCount; i < spriteCount; i++) {
+		order[i] = -1;
+		dist[i] = 0.0;
 	}
 }
 
@@ -156,6 +385,8 @@ void render_walls(
 
 		double dx = (xRayDir == 0) ? 1e30 : fabs(1.0 / xRayDir);
 		double dy = (yRayDir == 0) ? 1e30 : fabs(1.0 / yRayDir);
+		double rayLen = sqrt(xRayDir * xRayDir + yRayDir * yRayDir);
+		double maxPerpDist = (rayLen > 1e-9) ? (renderDistance * rayLen) : renderDistance;
 
 		double perpWallDist;
 
@@ -190,18 +421,31 @@ void render_walls(
 		{
 			if(xLateral < yLateral)
 			{
+				if ((xLateral - dx) > maxPerpDist) {
+					break;
+				}
 				xLateral += dx;
 				xMap += xStep;
 				side = 0;
 			}
 			else
 			{
+				if ((yLateral - dy) > maxPerpDist) {
+					break;
+				}
 				yLateral += dy;
 				yMap += yStep;
 				side = 1;
 			}
 
 			if(world_is_blocking(xMap, yMap)) hit = 1;
+		}
+
+		if (hit == 0) {
+			if (zbuffer) {
+				zbuffer[x] = renderDistance;
+			}
+			continue;
 		}
 
 		if(side == 0) perpWallDist = (xLateral - dx);
@@ -263,6 +507,8 @@ void render_walls(
 		if (texX < 0) texX = 0;
 		if (texX >= TEX_WIDTH) texX = TEX_WIDTH - 1;
 
+		Uint32 *columnPixel = &buffer[drawStart * windowWidth + x];
+
 		for(int y = drawStart; y <= drawEnd; y++)
 		{
 			double zAtPixel = eyeZ - ((((double)y + 0.5) - center) / projected);
@@ -275,7 +521,8 @@ void render_walls(
 			if (texY >= TEX_HEIGHT) texY = TEX_HEIGHT - 1;
 			Uint32 color = textures[texNum][TEX_HEIGHT * texY + texX];
 			if(side == 1) color = darken_color(color);
-			buffer[y * windowWidth + x] = color;
+			*columnPixel = color;
+			columnPixel += windowWidth;
 		}
 	}
 
@@ -288,14 +535,14 @@ void render_walls(
 
 void blit_composite_buffer(
 	SDL_Surface *canvas,
-	Uint32 *buffer,
-	int windowWidth,
-	int windowHeight
+	SDL_Surface *renderSurface
 )
 {
-	if(SDL_MUSTLOCK(canvas)) SDL_LockSurface(canvas);
-	memcpy(canvas->pixels, buffer, (size_t)windowHeight * (size_t)windowWidth * sizeof(Uint32));
-	if(SDL_MUSTLOCK(canvas)) SDL_UnlockSurface(canvas);
+	if (!canvas || !renderSurface) {
+		return;
+	}
+
+	SDL_BlitScaled(renderSurface, NULL, canvas, NULL);
 }
 
 void render_sprites(
@@ -324,13 +571,16 @@ void render_sprites(
 	int order[MAX_SPRITES];
 	double dist[MAX_SPRITES];
 	int clampedCount = (spriteCount > MAX_SPRITES) ? MAX_SPRITES : spriteCount;
-	sort_sprites(sprites, clampedCount, xPos, yPos, order, dist);
+	sort_sprites(sprites, clampedCount, xPos, yPos, xDir, yDir, renderDistance, order, dist);
 
 	int screenCenter = windowHeight / 2;
 	int centerOffset = (int)(pitch * (double)windowHeight / 2.0);
 	int center = screenCenter - centerOffset;
 
 	for (int i = 0; i < clampedCount; i++) {
+		if (order[i] < 0) {
+			continue;
+		}
 		const Sprite *sprite = &sprites[order[i]];
 		if ((sprite->flags & SPRITE_VISIBLE) == 0) {
 			continue;
@@ -377,15 +627,22 @@ void render_sprites(
 				continue;
 			}
 
+			double texYStep = (double)TEX_HEIGHT / (double)spriteHeight;
+			double texYPos = (double)(drawStartY - verticalOffset - center + spriteHeight / 2) * texYStep;
+				Uint32 *spritePixel = &buffer[drawStartY * windowWidth + stripe];
 			for (int y = drawStartY; y <= drawEndY; y++) {
-				int d = (y - verticalOffset - center + spriteHeight / 2);
-				int texY = (d * TEX_HEIGHT) / spriteHeight;
+				int texY = (int)texYPos;
+				texYPos += texYStep;
 				if (texX < 0 || texX >= TEX_WIDTH || texY < 0 || texY >= TEX_HEIGHT) {
 					continue;
 				}
 
 				Uint32 color = textures[sprite->texture_id][TEX_WIDTH * texY + texX];
-				buffer[y * windowWidth + stripe] = color;
+				if ((color & 0xFF000000) == 0) {
+					continue;
+				}
+					*spritePixel = color;
+					spritePixel += windowWidth;
 			}
 		}
 	}

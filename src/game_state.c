@@ -363,8 +363,13 @@ GameState* game_state_create(GameConfig *cfg)
 	state->canvas = SDL_GetWindowSurface(state->window);
 
 	SDL_GetWindowSize(state->window, &state->windowWidth, &state->windowHeight);
+	state->renderScale = 1.0;
+	state->adaptiveScaleEnabled = true;
+	state->renderScaleCooldownSec = 0.0;
+	state->renderWidth = state->windowWidth;
+	state->renderHeight = state->windowHeight;
 
-	state->buffer = malloc((size_t)state->windowHeight * (size_t)state->windowWidth * sizeof(*state->buffer));
+	state->buffer = malloc((size_t)state->renderHeight * (size_t)state->renderWidth * sizeof(*state->buffer));
 	if (!state->buffer) {
 		assets_free_font(state->font);
 		SDL_DestroyWindow(state->window);
@@ -372,12 +377,30 @@ GameState* game_state_create(GameConfig *cfg)
 		return NULL;
 	}
 
+	state->renderSurface = SDL_CreateRGBSurfaceWithFormatFrom(
+		state->buffer,
+		state->renderWidth,
+		state->renderHeight,
+		32,
+		state->renderWidth * (int)sizeof(*state->buffer),
+		SDL_PIXELFORMAT_ARGB8888
+	);
+	if (!state->renderSurface) {
+		free(state->buffer);
+		assets_free_font(state->font);
+		SDL_DestroyWindow(state->window);
+		free(state);
+		return NULL;
+	}
+	SDL_SetSurfaceBlendMode(state->renderSurface, SDL_BLENDMODE_NONE);
+
 	state->input.relMouse = true;
 	state->input.mouseSensitivity = cfg->input.mouse_sensitivity;
 
 	state->timing.moveSpeedMultiplier = cfg->gameplay.move_speed_multiplier;
 
 	if (!assets_init_textures(state->textures)) {
+		SDL_FreeSurface(state->renderSurface);
 		free(state->buffer);
 		assets_free_font(state->font);
 		SDL_DestroyWindow(state->window);
@@ -385,10 +408,11 @@ GameState* game_state_create(GameConfig *cfg)
 		return NULL;
 	}
 
-    state->zbuffer = malloc((size_t)state->windowWidth * sizeof(*state->zbuffer));
+    state->zbuffer = malloc((size_t)state->renderWidth * sizeof(*state->zbuffer));
     if(!state->zbuffer) 
     {
         assets_free_textures(state->textures);
+        SDL_FreeSurface(state->renderSurface);
         free(state->buffer);
         assets_free_font(state->font);
         SDL_DestroyWindow(state->window);
@@ -407,6 +431,9 @@ void game_state_destroy(GameState *state)
 {
 	if (!state) return;
 
+	if (state->renderSurface) {
+		SDL_FreeSurface(state->renderSurface);
+	}
 	free(state->buffer);
     free(state->zbuffer);
 	assets_free_textures(state->textures);

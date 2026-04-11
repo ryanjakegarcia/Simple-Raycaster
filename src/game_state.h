@@ -43,6 +43,10 @@ typedef struct TimeState {
     double totalFrameTime;
     double avgFps;
     double fps;
+    double fpsDisplay;
+    double avgFpsDisplay;
+    double fpsSampleTime;
+    unsigned long long fpsSampleFrames;
     double moveSpeedMultiplier;
 }TimeState;
 
@@ -56,6 +60,12 @@ typedef struct GameState {
 
     int windowWidth;
     int windowHeight;
+    int renderWidth;
+    int renderHeight;
+    double renderScale;
+    double renderScaleCooldownSec;
+    bool adaptiveScaleEnabled;
+    SDL_Surface *renderSurface;
     Uint32 *buffer;
     Uint32 *textures[NUM_TEX];
 

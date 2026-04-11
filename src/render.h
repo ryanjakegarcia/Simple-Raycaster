@@ -81,9 +81,7 @@ void render_floor_ceiling(
  */
 void blit_composite_buffer(
 	SDL_Surface *canvas,
-	Uint32 *buffer,
-	int windowWidth,
-	int windowHeight
+	SDL_Surface *renderSurface
 );
 
 /**
