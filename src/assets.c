@@ -15,6 +15,13 @@ static const char *textureFiles[NUM_TEX] =
         "images/colorstone.png"
 };
 
+/**
+* Load an image file, convert it to ARGB8888, and scale it into a fixed texture buffer.
+*
+* \param dst Destination texture buffer of size TEX_WIDTH * TEX_HEIGHT.
+* \param path Source image file path.
+* \returns true if the texture was loaded and converted successfully, false otherwise.
+*/
 static bool load_texture(Uint32 *dst, const char *path)
 {
     SDL_Surface *src = IMG_Load(path);
@@ -51,6 +58,17 @@ static bool load_texture(Uint32 *dst, const char *path)
     return true;
 }
 
+/**
+ * Render UTF-8 text and blit it to a destination surface.
+ *
+ * \param canvas Destination surface.
+ * \param font Font used for text rasterization.
+ * \param x Destination X pixel coordinate.
+ * \param y Destination Y pixel coordinate.
+ * \param text UTF-8 text string to render.
+ * \param color Text color.
+ * \returns true if text rendering and blit succeeded, false otherwise.
+ */
 bool assets_draw_text(SDL_Surface *canvas, TTF_Font *font, int x, int y, const char *text, SDL_Color color)
 {
     SDL_Surface *txt = TTF_RenderUTF8_Blended(font, text, color);
@@ -62,6 +80,12 @@ bool assets_draw_text(SDL_Surface *canvas, TTF_Font *font, int x, int y, const c
     return true;
 }
 
+/**
+ * Initialize SDL_image PNG support and load all configured wall textures.
+ *
+ * \param textures Output texture buffer array to allocate and populate.
+ * \returns true if all textures were initialized successfully, false otherwise.
+ */
 bool assets_init_textures(Uint32 *textures[NUM_TEX])
 {
     if((IMG_Init(IMG_INIT_PNG) & IMG_INIT_PNG) == 0)
@@ -88,7 +112,12 @@ bool assets_init_textures(Uint32 *textures[NUM_TEX])
     return true;
 }
 
-void assets_shutdown_textures(Uint32 *textures[NUM_TEX])
+/**
+ * Free all allocated texture buffers and shut down SDL_image.
+ *
+ * \param textures Texture buffer array to free.
+ */
+void assets_free_textures(Uint32 *textures[NUM_TEX])
 {
     for(int i = 0; i < NUM_TEX; i++)
     {
@@ -99,6 +128,14 @@ void assets_shutdown_textures(Uint32 *textures[NUM_TEX])
     IMG_Quit();
 }
 
+/**
+ * Initialize SDL_ttf and open a font file.
+ *
+ * \param font Output pointer for the opened font handle.
+ * \param fontPath Path to font file.
+ * \param ptSize Requested point size.
+ * \returns true if initialization and font open succeeded, false otherwise.
+ */
 bool assets_init_font(TTF_Font **font, const char *fontPath, int ptSize)
 {
     if (TTF_Init() == -1) {
@@ -115,7 +152,12 @@ bool assets_init_font(TTF_Font **font, const char *fontPath, int ptSize)
     return true;
 }
 
-void assets_shutdown_font(TTF_Font *font)
+/**
+ * Close a font handle and shut down SDL_ttf.
+ *
+ * \param font Font handle to close.
+ */
+void assets_free_font(TTF_Font *font)
 {
     if (font) {
         TTF_CloseFont(font);

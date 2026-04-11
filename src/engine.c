@@ -1,0 +1,162 @@
+#include "engine.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "assets.h"
+#include "render.h"
+#include "world.h"
+
+static void handle_events(GameState *state)
+{
+	state->input.dxYaw = 0.0;
+	SDL_Event event;
+	while(SDL_PollEvent(&event))
+	{
+		switch(event.type)
+		{
+			case SDL_QUIT:
+				state->done = true;
+				break;
+			case SDL_KEYDOWN:
+				switch(event.key.keysym.sym)
+				{
+					case SDLK_UP:     state->input.keyUp = true; break;
+					case SDLK_w:      state->input.keyUp = true; break;
+					case SDLK_DOWN:   state->input.keyDown = true; break;
+					case SDLK_s:      state->input.keyDown = true; break;
+					case SDLK_ESCAPE: state->done = true; break;
+					case SDLK_TAB:
+						state->input.relMouse = !state->input.relMouse;
+						SDL_SetRelativeMouseMode(state->input.relMouse);
+						SDL_SetWindowGrab(state->window, state->input.relMouse);
+						break;
+				}
+				break;
+			case SDL_KEYUP:
+				switch(event.key.keysym.sym)
+				{
+					case SDLK_UP:   state->input.keyUp = false; break;
+					case SDLK_w:    state->input.keyUp = false; break;
+					case SDLK_DOWN: state->input.keyDown = false; break;
+					case SDLK_s:    state->input.keyDown = false; break;
+				}
+				break;
+			case SDL_MOUSEMOTION:
+				state->input.dxYaw += event.motion.xrel * state->input.mouseSensitivity;
+				break;
+			case SDL_WINDOWEVENT:
+				switch(event.window.event)
+				{
+					case SDL_WINDOWEVENT_SIZE_CHANGED:
+						SDL_GetWindowSize(state->window, &state->windowWidth, &state->windowHeight);
+						state->canvas = SDL_GetWindowSurface(state->window);
+						free(state->buffer);
+						state->buffer = malloc((size_t)state->windowHeight * (size_t)state->windowWidth * sizeof(*state->buffer));
+						if(!state->buffer)
+							state->done = true;
+						break;
+				}
+				break;
+		}
+	}
+
+}
+
+static void update_timing(GameState *state)
+{
+	state->timing.prevTime = state->timing.time;
+	state->timing.time = SDL_GetTicks64();
+	state->timing.frameTime = (state->timing.time - state->timing.prevTime) / 1000.0;
+	state->timing.fps = (state->timing.frameTime > 0.0) ? (1.0 / state->timing.frameTime) : 0.0;
+	state->timing.frameCount += 1;
+	state->timing.totalFrameTime += state->timing.frameTime;
+	if(state->timing.totalFrameTime > 0.0)
+	{
+		state->timing.avgFps = state->timing.frameCount / state->timing.totalFrameTime;
+	}
+}
+
+static void update_player(GameState *state)
+{
+	double moveSpeed = state->timing.frameTime * 2.0;
+
+	if(state->input.keyUp)
+	{
+		if(!world_is_blocking((int)(state->player.xPos + state->player.xDir * moveSpeed), (int)state->player.yPos))
+			state->player.xPos += state->player.xDir * moveSpeed;
+		if(!world_is_blocking((int)state->player.xPos, (int)(state->player.yPos + state->player.yDir * moveSpeed)))
+			state->player.yPos += state->player.yDir * moveSpeed;
+	}
+
+	if(state->input.keyDown)
+	{
+		if(!world_is_blocking((int)(state->player.xPos - state->player.xDir * moveSpeed), (int)state->player.yPos))
+			state->player.xPos -= state->player.xDir * moveSpeed;
+		if(!world_is_blocking((int)state->player.xPos, (int)(state->player.yPos - state->player.yDir * moveSpeed)))
+			state->player.yPos -= state->player.yDir * moveSpeed;
+	}
+
+	if(state->input.dxYaw != 0.0)
+	{
+		double prevXDir = state->player.xDir;
+		state->player.xDir = state->player.xDir * cos(-state->input.dxYaw) - state->player.yDir * sin(-state->input.dxYaw);
+		state->player.yDir = prevXDir * sin(-state->input.dxYaw) + state->player.yDir * cos(-state->input.dxYaw);
+
+		double prevXPlane = state->player.xPlane;
+		state->player.xPlane = state->player.xPlane * cos(-state->input.dxYaw) - state->player.yPlane * sin(-state->input.dxYaw);
+		state->player.yPlane = prevXPlane * sin(-state->input.dxYaw) + state->player.yPlane * cos(-state->input.dxYaw);
+	}
+}
+
+static void render_frame(GameState *state, bool *textRenderErrorLogged)
+{
+	render_walls(
+		state->buffer,
+		state->windowWidth,
+		state->windowHeight,
+		state->player.xPos,
+		state->player.yPos,
+		state->player.xDir,
+		state->player.yDir,
+		state->player.xPlane,
+		state->player.yPlane,
+		state->textures
+	);
+
+	char fpsText[64];
+	char avgFpsText[64];
+	snprintf(fpsText, sizeof(fpsText), "FPS: %.2f", state->timing.fps);
+	snprintf(avgFpsText, sizeof(avgFpsText), "AVG FPS: %.2f", state->timing.avgFps);
+
+	blit_composite_buffer(state->canvas, state->buffer, state->windowWidth, state->windowHeight);
+
+	SDL_Color white = {255, 255, 255, 255};
+	bool textOk = true;
+	textOk = assets_draw_text(state->canvas, state->font, 12, 12, fpsText, white) && textOk;
+	textOk = assets_draw_text(state->canvas, state->font, 12, 12 + TTF_FontLineSkip(state->font), avgFpsText, white) && textOk;
+	if(!textOk && !*textRenderErrorLogged)
+	{
+		fprintf(stderr, "assets_draw_text failed; text overlay may be missing\n");
+		*textRenderErrorLogged = true;
+	}
+
+	SDL_UpdateWindowSurface(state->window);
+	memset(state->buffer, 0, (size_t)state->windowHeight * (size_t)state->windowWidth * sizeof(*state->buffer));
+}
+
+void engine_run(GameState *state)
+{
+	bool textRenderErrorLogged = false;
+	SDL_SetRelativeMouseMode(state->input.relMouse);
+
+	while(!state->done)
+	{
+		handle_events(state);
+		update_timing(state);
+		render_frame(state, &textRenderErrorLogged);
+		update_player(state);
+	}
+}

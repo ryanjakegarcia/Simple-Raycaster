@@ -1,3 +1,12 @@
+#ifndef GAME_STATE_H
+#define GAME_STATE_H
+
+#include <stdbool.h>
+#include <SDL2/SDL.h>
+#include <SDL2/SDL_ttf.h>
+
+#include "config.h"
+
 typedef struct PlayerState {
     double xPos, yPos;
     double xDir, yDir;
@@ -37,3 +46,5 @@ typedef struct GameState {
     InputState input;
     TimeState timing;
 }GameState;
+
+#endif
