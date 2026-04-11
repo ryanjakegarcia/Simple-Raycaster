@@ -32,6 +32,7 @@ void render_walls(
 	double yPlane,
 	double cameraZ,
 	double pitch,
+	double renderDistance,
 	Uint32 *textures[NUM_TEX],
 	double *zbuffer
 );
@@ -63,6 +64,7 @@ void render_floor_ceiling(
 	double yPlane,
 	double cameraZ,
 	double pitch,
+	double renderDistance,
 	Uint32 *textures[NUM_TEX]
 );
 
@@ -113,6 +115,7 @@ void render_sprites(
 	double yPlane,
 	double cameraZ,
 	double pitch,
+	double renderDistance,
 	const Sprite *sprites,
 	int spriteCount,
 	Uint32 *textures[NUM_TEX],

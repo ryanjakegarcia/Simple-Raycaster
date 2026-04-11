@@ -8,6 +8,18 @@
       "type": "walls",
       "grid": "base_layer.txt",
       "z": 0
+    },
+    {
+      "id": "upper",
+      "type": "walls",
+      "grid": "base_layer.txt",
+      "z": 1
+    },
+    {
+      "id": "top",
+      "type": "walls",
+      "grid": "base_layer.txt",
+      "z": 2
     }
   ],
   "default_spawn": {

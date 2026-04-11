@@ -1,10 +1,10 @@
 # Raycaster Engine
 
-A C-based raycasting engine built with SDL2, featuring perspective-correct rendering, layered walls, pitch control, and sprite support.
+A C-based raycasting engine built with SDL2, featuring perspective-correct rendering, layered walls, free pitch, and sprite support.
 
 ## Project Description
 
-This is a real-time 3D engine using the raycasting technique (similar to classic Wolfenstein 3D). The engine renders textured walls from a first-person perspective, supports variable wall heights via layered map manifests, and includes sprite rendering and dynamic camera pitch.
+This is a real-time 3D engine using the raycasting technique (similar to classic Wolfenstein 3D). The engine renders textured walls from a first-person perspective, supports variable wall heights via layered map manifests, and includes sprite rendering and free vertical look.
 
 ## Features
 
@@ -96,8 +96,7 @@ Loads map from `config/engine.json` → `map_path`
   "gameplay": {
     "move_speed_multiplier": 2.0,
     "fly_speed": 2.0,
-    "min_camera_z": -0.75,
-    "max_camera_z": 0.75
+    "min_camera_z": -0.75
   }
 }
 ```
@@ -188,9 +187,9 @@ images/               - PNG texture files
 
 ### Pitch Mechanics
 
-- Pitch ranges [-1, 1] (user configurable via `minPitch`/`maxPitch`)
+- Pitch is unbounded and driven by mouse Y movement
 - Applied as screen-space vertical offset: `center = screenCenter - (pitch * windowHeight / 2.0)`
-- Affects only floor/ceiling and sprite positions, not wall geometry
+- Affects floor/ceiling and sprite positions, not wall geometry
 - Perspective correction prevents distortion
 
 ### Layered Heights
@@ -199,6 +198,8 @@ images/               - PNG texture files
 - Layer at `z=0`: base height = 1 unit
 - Layer at `z=1`: adds 1 unit
 - Result: walls render from screen center up by height units
+
+The maximum fly height is derived from the tallest wall stack in the loaded map, not from config.
 
 ### Texture Tiling
 

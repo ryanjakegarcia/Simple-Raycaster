@@ -26,6 +26,7 @@
     "move_speed_multiplier": 2.0,
     "fly_speed": 2.0,
     "min_camera_z": -0.75,
-    "max_camera_z": 0.75
+    "max_camera_z": 0.75,
+    "render_distance": 12.0
   }
 }

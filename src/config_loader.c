@@ -19,7 +19,12 @@ static char* read_file(const char *path)
 		return NULL;
 	}
 
-	fread(buf, 1, size, f);
+	size_t readCount = fread(buf, 1, (size_t)size, f);
+	if (readCount != (size_t)size) {
+		free(buf);
+		fclose(f);
+		return NULL;
+	}
 	buf[size] = '\0';
 	fclose(f);
 	return buf;
@@ -124,6 +129,7 @@ bool config_load(const char *path, GameConfig *out)
 	out->gameplay.fly_speed = extract_double(json, "fly_speed");
 	out->gameplay.min_camera_z = extract_double(json, "min_camera_z");
 	out->gameplay.max_camera_z = extract_double(json, "max_camera_z");
+	out->gameplay.render_distance = extract_double(json, "render_distance");
 
 	free(json);
 	return true;

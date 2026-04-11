@@ -311,8 +311,9 @@ GameState* game_state_create(GameConfig *cfg)
 	state->flySpeed = (cfg->gameplay.fly_speed > 0.0) ? cfg->gameplay.fly_speed : 2.0;
 	state->minCameraZ = cfg->gameplay.min_camera_z;
 	state->maxCameraZ = 0.75;
-	state->minPitch = -1.0;
-	state->maxPitch = 1.0;
+	state->renderDistance = (cfg->gameplay.render_distance > 0.0) ? cfg->gameplay.render_distance : 12.0;
+	if (state->renderDistance < 4.0) state->renderDistance = 4.0;
+	if (state->renderDistance > 64.0) state->renderDistance = 64.0;
 	if (state->maxCameraZ <= state->minCameraZ) {
 		state->minCameraZ = 0.0;
 		state->maxCameraZ = 0.75;

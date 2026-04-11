@@ -70,8 +70,7 @@ typedef struct GameState {
     double flySpeed;
     double minCameraZ;
     double maxCameraZ;
-    double minPitch;
-    double maxPitch;
+    double renderDistance;
 
     PlayerState player;
     InputState input;

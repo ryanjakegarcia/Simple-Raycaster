@@ -89,6 +89,11 @@ static void handle_events(GameState *state)
 				state->input.dxYaw += event.motion.xrel * state->input.mouseSensitivity;
 				state->input.dxPitch += event.motion.yrel * state->input.mouseSensitivity;
 				break;
+			case SDL_MOUSEWHEEL:
+				state->renderDistance += (double)event.wheel.y * 1.0;
+				if (state->renderDistance < 4.0) state->renderDistance = 4.0;
+				if (state->renderDistance > 64.0) state->renderDistance = 64.0;
+				break;
 			case SDL_WINDOWEVENT:
 				switch(event.window.event)
 				{
@@ -184,8 +189,6 @@ static void update_player(GameState *state)
 	if(state->input.dxPitch != 0.0)
 	{
 		state->player.pitch += state->input.dxPitch;
-		if (state->player.pitch < state->minPitch) state->player.pitch = state->minPitch;
-		if (state->player.pitch > state->maxPitch) state->player.pitch = state->maxPitch;
 	}
 
 	if (state->noclip) {
@@ -216,6 +219,7 @@ static void render_frame(GameState *state, bool *textRenderErrorLogged)
 		state->player.yPlane,
 		state->camera_z,
 		state->player.pitch,
+		state->renderDistance,
 		state->textures
 	);
 
@@ -231,6 +235,7 @@ static void render_frame(GameState *state, bool *textRenderErrorLogged)
 		state->player.yPlane,
 		state->camera_z,
 		state->player.pitch,
+		state->renderDistance,
 		state->textures,
 		state->zbuffer
 	);
@@ -247,6 +252,7 @@ static void render_frame(GameState *state, bool *textRenderErrorLogged)
 		state->player.yPlane,
 		state->camera_z,
 		state->player.pitch,
+		state->renderDistance,
 		state->sprites,
 		state->sprite_count,
 		state->textures,
@@ -275,17 +281,23 @@ static void render_frame(GameState *state, bool *textRenderErrorLogged)
 		int debugY = 12 + TTF_FontLineSkip(state->font) * 2;
 		char posText[64];
 		char dirText[64];
+		char yawText[64];
+		char pitchText[64];
 		char cellText[64];
 		char frameTimeText[64];
 		char mapText[320];
 		char noclipText[32];
 		char cameraZText[64];
+		char renderDistText[64];
 		snprintf(posText, sizeof(posText), "Pos: (%.1f, %.1f)", state->player.xPos, state->player.yPos);
 		snprintf(dirText, sizeof(dirText), "Dir: (%.2f, %.2f)", state->player.xDir, state->player.yDir);
+		snprintf(yawText, sizeof(yawText), "Yaw: %.1f deg", atan2(state->player.yDir, state->player.xDir) * 57.29577951308232);
+		snprintf(pitchText, sizeof(pitchText), "Pitch: %.3f", state->player.pitch);
 		snprintf(cellText, sizeof(cellText), "Cell: [%d, %d]", (int)state->player.xPos, (int)state->player.yPos);
 		snprintf(frameTimeText, sizeof(frameTimeText), "Frame: %.1f ms", state->timing.frameTime * 1000.0);
 		snprintf(noclipText, sizeof(noclipText), "Noclip: %s", state->noclip ? "ON" : "OFF");
 		snprintf(cameraZText, sizeof(cameraZText), "CamZ: %.2f", state->camera_z);
+		snprintf(renderDistText, sizeof(renderDistText), "Render Dist: %.1f", state->renderDistance);
 		if (state->map_count > 0 && state->current_map_index >= 0 && state->current_map_index < state->map_count) {
 			snprintf(
 				mapText,
@@ -298,10 +310,13 @@ static void render_frame(GameState *state, bool *textRenderErrorLogged)
 		} else {
 			snprintf(mapText, sizeof(mapText), "Map: (none)");
 		}
-		int timingY = 12 + TTF_FontLineSkip(state->font) * 5;
+		int timingY = 12 + TTF_FontLineSkip(state->font) * 8;
 		assets_draw_text(state->canvas, state->font, 12, debugY, posText, white);
 		assets_draw_text(state->canvas, state->font, 12, debugY + TTF_FontLineSkip(state->font), dirText, white);
-		assets_draw_text(state->canvas, state->font, 12, debugY + TTF_FontLineSkip(state->font) * 2, cellText, white);
+		assets_draw_text(state->canvas, state->font, 12, debugY + TTF_FontLineSkip(state->font) * 2, yawText, white);
+		assets_draw_text(state->canvas, state->font, 12, debugY + TTF_FontLineSkip(state->font) * 3, pitchText, white);
+		assets_draw_text(state->canvas, state->font, 12, debugY + TTF_FontLineSkip(state->font) * 4, cellText, white);
+		assets_draw_text(state->canvas, state->font, 12, debugY + TTF_FontLineSkip(state->font) * 5, renderDistText, white);
 		assets_draw_text(state->canvas, state->font, 12, timingY, frameTimeText, white);
 		assets_draw_text(state->canvas, state->font, 12, timingY + TTF_FontLineSkip(state->font), noclipText, white);
 		assets_draw_text(state->canvas, state->font, 12, timingY + TTF_FontLineSkip(state->font) * 2, cameraZText, white);

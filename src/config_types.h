@@ -32,6 +32,7 @@ typedef struct {
 	double fly_speed;
 	double min_camera_z;
 	double max_camera_z;
+	double render_distance;
 } GameplayConfig;
 
 typedef struct {

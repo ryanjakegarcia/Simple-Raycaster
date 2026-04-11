@@ -20,6 +20,7 @@ void render_floor_ceiling(
 	double yPlane,
 	double cameraZ,
 	double pitch,
+	double renderDistance,
 	Uint32 *textures[NUM_TEX]
 )
 {
@@ -62,6 +63,12 @@ void render_floor_ceiling(
 		double worldY = yPos + rowDistance * rayDirY0;
 
 		if (p > 0.0) {
+			if (rowDistance > renderDistance) {
+				for (int x = 0; x < windowWidth; x++) {
+					buffer[y * windowWidth + x] = 0x000000;
+				}
+				continue;
+			}
 			for (int x = 0; x < windowWidth; x++) {
 				double fracX = worldX - floor(worldX);
 				double fracY = worldY - floor(worldY);
@@ -127,6 +134,7 @@ void render_walls(
 	double yPlane,
 	double cameraZ,
 	double pitch,
+	double renderDistance,
 	Uint32 *textures[NUM_TEX],
 	double *zbuffer
 )
@@ -201,6 +209,13 @@ void render_walls(
 
 		if (perpWallDist < 1e-6) {
 			perpWallDist = 1e-6;
+		}
+
+		if (perpWallDist > renderDistance) {
+			if (zbuffer) {
+				zbuffer[x] = renderDistance;
+			}
+			continue;
 		}
 
 		if(zbuffer)
@@ -295,6 +310,7 @@ void render_sprites(
 	double yPlane,
 	double cameraZ,
 	double pitch,
+	double renderDistance,
 	const Sprite *sprites,
 	int spriteCount,
 	Uint32 *textures[NUM_TEX],
@@ -327,6 +343,9 @@ void render_sprites(
 		double transformX = invDet * (yDir * spriteX - xDir * spriteY);
 		double transformY = invDet * (-yPlane * spriteX + xPlane * spriteY);
 		if (transformY <= 0.0) {
+			continue;
+		}
+		if (transformY > renderDistance) {
 			continue;
 		}
 
