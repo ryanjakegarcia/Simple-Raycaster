@@ -6,6 +6,7 @@
 #include <SDL2/SDL_ttf.h>
 
 #include "config.h"
+#include "config_types.h"
 
 typedef struct PlayerState {
     double xPos, yPos;
@@ -31,6 +32,7 @@ typedef struct TimeState {
     double totalFrameTime;
     double avgFps;
     double fps;
+    double moveSpeedMultiplier;
 }TimeState;
 
 typedef struct GameState {
@@ -49,5 +51,20 @@ typedef struct GameState {
     InputState input;
     TimeState timing;
 }GameState;
+
+/**
+ * Create and initialize a GameState from configuration.
+ * 
+ * \param cfg Configuration loaded from config file.
+ * \return Pointer to new GameState, or NULL on failure.
+ */
+GameState* game_state_create(GameConfig *cfg);
+
+/**
+ * Destroy and free a GameState.
+ * 
+ * \param state GameState to free.
+ */
+void game_state_destroy(GameState *state);
 
 #endif

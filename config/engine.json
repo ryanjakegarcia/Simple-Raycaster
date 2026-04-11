@@ -1,0 +1,26 @@
+{
+  "window": {
+    "width": 1280,
+    "height": 720,
+    "title": "Engine"
+  },
+  "assets": {
+    "font_path": "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "font_size": 18,
+    "texture_directory": "images/"
+  },
+  "player": {
+    "start_x": 22.0,
+    "start_y": 12.0,
+    "start_dir_x": -1.0,
+    "start_dir_y": 0.0,
+    "plane_x": 0.0,
+    "plane_y": 0.66
+  },
+  "input": {
+    "mouse_sensitivity": 0.002
+  },
+  "gameplay": {
+    "move_speed_multiplier": 2.0
+  }
+}

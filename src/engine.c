@@ -86,7 +86,7 @@ static void update_timing(GameState *state)
 
 static void update_player(GameState *state)
 {
-	double moveSpeed = state->timing.frameTime * 2.0;
+	double moveSpeed = state->timing.frameTime * state->timing.moveSpeedMultiplier;
 
 	if(state->input.keyUp)
 	{
