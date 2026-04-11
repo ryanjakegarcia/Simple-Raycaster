@@ -51,7 +51,9 @@ static void handle_events(GameState *state)
 					case SDLK_DOWN:   state->input.keyDown = true; break;
 					case SDLK_s:      state->input.keyDown = true; break;
 					case SDLK_a:      state->input.keyLeft = true; break;
+					case SDLK_LEFT:   state->input.keyLeft = true; break;
 					case SDLK_d:      state->input.keyRight = true; break;
+					case SDLK_RIGHT:  state->input.keyRight = true; break;
 					case SDLK_SPACE:  state->input.keyFlyUp = true; break;
 					case SDLK_LSHIFT: state->input.keyFlyDown = true; break;
 					case SDLK_RSHIFT: state->input.keyFlyDown = true; break;
@@ -75,7 +77,9 @@ static void handle_events(GameState *state)
 					case SDLK_DOWN: state->input.keyDown = false; break;
 					case SDLK_s:    state->input.keyDown = false; break;
 					case SDLK_a:    state->input.keyLeft = false; break;
+					case SDLK_LEFT: state->input.keyLeft = false; break;
 					case SDLK_d:    state->input.keyRight = false; break;
+					case SDLK_RIGHT: state->input.keyRight = false; break;
 					case SDLK_SPACE:  state->input.keyFlyUp = false; break;
 					case SDLK_LSHIFT: state->input.keyFlyDown = false; break;
 					case SDLK_RSHIFT: state->input.keyFlyDown = false; break;
