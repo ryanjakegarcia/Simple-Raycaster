@@ -20,6 +20,7 @@ typedef struct {
 	double start_dir_y;
 	double plane_x;
 	double plane_y;
+	double start_z;
 } PlayerConfig;
 
 typedef struct {
@@ -28,11 +29,15 @@ typedef struct {
 
 typedef struct {
 	double move_speed_multiplier;
+	double fly_speed;
+	double min_camera_z;
+	double max_camera_z;
 } GameplayConfig;
 
 typedef struct {
 	WindowConfig window;
 	AssetsConfig assets;
+	const char *map_path;
 	PlayerConfig player;
 	InputConfig input;
 	GameplayConfig gameplay;

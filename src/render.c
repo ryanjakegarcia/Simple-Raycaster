@@ -49,10 +49,12 @@ void render_walls(
 	double yDir,
 	double xPlane,
 	double yPlane,
+	double cameraZ,
 	Uint32 *textures[NUM_TEX],
 	double *zbuffer
 )
 {
+	int pitch = (int)(cameraZ * windowHeight);
 	for(int x = 0; x < windowWidth; x++)
 	{
 		double xCam = 2 * x / (double)windowWidth - 1;
@@ -125,9 +127,9 @@ void render_walls(
 
 		int lineHeight = (int)(windowHeight / perpWallDist);
 
-		int drawStart = -lineHeight / 2 + windowHeight / 2;
+		int drawStart = -lineHeight / 2 + windowHeight / 2 + pitch;
 		if(drawStart < 0) drawStart = 0;
-		int drawEnd = lineHeight / 2 + windowHeight / 2;
+		int drawEnd = lineHeight / 2 + windowHeight / 2 + pitch;
 		if(drawEnd >= windowHeight) drawEnd = windowHeight - 1;
 
 		int texNum = world_get_tile(xMap, yMap) - 1;
@@ -143,7 +145,7 @@ void render_walls(
 
 		double step = 1.0 * TEX_HEIGHT / lineHeight;
 
-		double texPos = (drawStart - windowHeight / 2 + lineHeight / 2) * step;
+		double texPos = (drawStart - pitch - windowHeight / 2 + lineHeight / 2) * step;
 		for(int y = drawStart; y < drawEnd; y++)
 		{
 			int texY = (int)texPos & (TEX_HEIGHT - 1);
@@ -177,6 +179,7 @@ void render_sprites(
 	double yDir,
 	double xPlane,
 	double yPlane,
+	double cameraZ,
 	const Sprite *sprites,
 	int spriteCount,
 	Uint32 *textures[NUM_TEX],
@@ -191,6 +194,8 @@ void render_sprites(
 	double dist[MAX_SPRITES];
 	int clampedCount = (spriteCount > MAX_SPRITES) ? MAX_SPRITES : spriteCount;
 	sort_sprites(sprites, clampedCount, xPos, yPos, order, dist);
+
+	int pitch = (int)(cameraZ * windowHeight);
 
 	for (int i = 0; i < clampedCount; i++) {
 		const Sprite *sprite = &sprites[order[i]];
@@ -214,9 +219,9 @@ void render_sprites(
 			continue;
 		}
 
-		int drawStartY = -spriteHeight / 2 + windowHeight / 2;
+		int drawStartY = -spriteHeight / 2 + windowHeight / 2 + pitch;
 		if (drawStartY < 0) drawStartY = 0;
-		int drawEndY = spriteHeight / 2 + windowHeight / 2;
+		int drawEndY = spriteHeight / 2 + windowHeight / 2 + pitch;
 		if (drawEndY >= windowHeight) drawEndY = windowHeight - 1;
 
 		int spriteWidth = spriteHeight;
@@ -236,7 +241,7 @@ void render_sprites(
 			}
 
 			for (int y = drawStartY; y <= drawEndY; y++) {
-				int d = (y - windowHeight / 2 + spriteHeight / 2);
+				int d = (y - pitch - windowHeight / 2 + spriteHeight / 2);
 				int texY = (d * TEX_HEIGHT) / spriteHeight;
 				if (texX < 0 || texX >= TEX_WIDTH || texY < 0 || texY >= TEX_HEIGHT) {
 					continue;

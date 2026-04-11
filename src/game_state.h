@@ -26,6 +26,8 @@ typedef struct InputState {
     bool keyDown;
     bool keyLeft;
     bool keyRight;
+    bool keyFlyUp;
+    bool keyFlyDown;
     bool relMouse;
     double dxYaw;
     double mouseSensitivity;
@@ -45,6 +47,7 @@ typedef struct TimeState {
 typedef struct GameState {
     bool done;
     bool debugMode;
+    bool noclip;
     SDL_Window *window;
     SDL_Surface *canvas;
     TTF_Font *font;
@@ -58,6 +61,14 @@ typedef struct GameState {
     int sprite_count;
     double *zbuffer;
 
+    char map_paths[MAX_MAPS][MAX_MAP_PATH_LEN];
+    int map_count;
+    int current_map_index;
+    double camera_z;
+    double flySpeed;
+    double minCameraZ;
+    double maxCameraZ;
+
     PlayerState player;
     InputState input;
     TimeState timing;
@@ -70,6 +81,14 @@ typedef struct GameState {
  * \return Pointer to new GameState, or NULL on failure.
  */
 GameState* game_state_create(GameConfig *cfg);
+
+/**
+ * Reseed test sprites for the current map and optionally reset player spawn.
+ *
+ * \param state GameState to update.
+ * \param resetPlayer If true, player is moved to nearest valid empty tile.
+ */
+void game_state_prepare_test_scene(GameState *state, bool resetPlayer);
 
 /**
  * Destroy and free a GameState.

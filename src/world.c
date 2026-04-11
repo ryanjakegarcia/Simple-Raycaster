@@ -1,5 +1,8 @@
 #include "world.h"
 
+#include <ctype.h>
+#include <stdio.h>
+
 int worldMap[MAP_WIDTH][MAP_HEIGHT] =
 {
   {4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,7,7,7,7,7,7,7,7},
@@ -39,6 +42,71 @@ int world_get_tile(int x, int y)
 bool world_is_blocking(int x, int y)
 {
 	return world_get_tile(x, y) > 0;
+}
+
+bool world_load_map(const char *path)
+{
+  if (!path) {
+    return false;
+  }
+
+  FILE *f = fopen(path, "r");
+  if (!f) {
+    return false;
+  }
+
+  int values[MAP_WIDTH * MAP_HEIGHT];
+  int count = 0;
+  int c = 0;
+  int sign = 1;
+  int inNumber = 0;
+  int value = 0;
+
+  while ((c = fgetc(f)) != EOF) {
+    if (!inNumber && c == '-') {
+      sign = -1;
+      inNumber = 1;
+      value = 0;
+      continue;
+    }
+
+    if (isdigit(c)) {
+      if (!inNumber) {
+        inNumber = 1;
+        sign = 1;
+        value = 0;
+      }
+      value = value * 10 + (c - '0');
+      continue;
+    }
+
+    if (inNumber) {
+      if (count < MAP_WIDTH * MAP_HEIGHT) {
+        values[count++] = sign * value;
+      }
+      inNumber = 0;
+      sign = 1;
+      value = 0;
+    }
+  }
+
+  if (inNumber && count < MAP_WIDTH * MAP_HEIGHT) {
+    values[count++] = sign * value;
+  }
+
+  fclose(f);
+
+  if (count != MAP_WIDTH * MAP_HEIGHT) {
+    return false;
+  }
+
+  for (int x = 0; x < MAP_WIDTH; x++) {
+    for (int y = 0; y < MAP_HEIGHT; y++) {
+      worldMap[x][y] = values[x * MAP_HEIGHT + y];
+    }
+  }
+
+  return true;
 }
 
 int world_get_empty_tiles(WorldTile *outTiles, int maxTiles)

@@ -8,6 +8,8 @@
 //World
 #define MAP_WIDTH 24
 #define MAP_HEIGHT 24
+#define MAX_MAPS 64
+#define MAX_MAP_PATH_LEN 256
 
 //Colors
 #define BLACK  0x00000000

@@ -102,15 +102,23 @@ bool config_load(const char *path, GameConfig *out)
 	extract_string(json, "texture_directory", strbuf, sizeof(strbuf));
 	out->assets.texture_directory = strdup(strbuf);
 
+	if (extract_string(json, "map_path", strbuf, sizeof(strbuf))) {
+		out->map_path = strdup(strbuf);
+	}
+
 	out->player.start_x = extract_double(json, "start_x");
 	out->player.start_y = extract_double(json, "start_y");
 	out->player.start_dir_x = extract_double(json, "start_dir_x");
 	out->player.start_dir_y = extract_double(json, "start_dir_y");
 	out->player.plane_x = extract_double(json, "plane_x");
 	out->player.plane_y = extract_double(json, "plane_y");
+	out->player.start_z = extract_double(json, "start_z");
 
 	out->input.mouse_sensitivity = extract_double(json, "mouse_sensitivity");
 	out->gameplay.move_speed_multiplier = extract_double(json, "move_speed_multiplier");
+	out->gameplay.fly_speed = extract_double(json, "fly_speed");
+	out->gameplay.min_camera_z = extract_double(json, "min_camera_z");
+	out->gameplay.max_camera_z = extract_double(json, "max_camera_z");
 
 	free(json);
 	return true;

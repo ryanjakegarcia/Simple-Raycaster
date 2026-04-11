@@ -9,6 +9,29 @@
 #include "render.h"
 #include "world.h"
 
+static void cycle_map(GameState *state, int direction)
+{
+	if (!state || state->map_count <= 0) {
+		return;
+	}
+
+	int next = state->current_map_index + direction;
+	if (next < 0) {
+		next = state->map_count - 1;
+	}
+	if (next >= state->map_count) {
+		next = 0;
+	}
+
+	if (world_load_map(state->map_paths[next])) {
+		state->current_map_index = next;
+		game_state_prepare_test_scene(state, true);
+		fprintf(stderr, "loaded map: %s\n", state->map_paths[next]);
+	} else {
+		fprintf(stderr, "failed to load map: %s\n", state->map_paths[next]);
+	}
+}
+
 static void handle_events(GameState *state)
 {
 	state->input.dxYaw = 0.0;
@@ -29,6 +52,12 @@ static void handle_events(GameState *state)
 					case SDLK_s:      state->input.keyDown = true; break;
 					case SDLK_a:      state->input.keyLeft = true; break;
 					case SDLK_d:      state->input.keyRight = true; break;
+					case SDLK_SPACE:  state->input.keyFlyUp = true; break;
+					case SDLK_LSHIFT: state->input.keyFlyDown = true; break;
+					case SDLK_RSHIFT: state->input.keyFlyDown = true; break;
+					case SDLK_n:      state->noclip = !state->noclip; break;
+					case SDLK_LEFTBRACKET: cycle_map(state, -1); break;
+					case SDLK_RIGHTBRACKET: cycle_map(state, 1); break;
 					case SDLK_ESCAPE: state->done = true; break;
 					case SDLK_BACKQUOTE: state->debugMode = !state->debugMode; break;
 					case SDLK_TAB:
@@ -47,6 +76,9 @@ static void handle_events(GameState *state)
 					case SDLK_s:    state->input.keyDown = false; break;
 					case SDLK_a:    state->input.keyLeft = false; break;
 					case SDLK_d:    state->input.keyRight = false; break;
+					case SDLK_SPACE:  state->input.keyFlyUp = false; break;
+					case SDLK_LSHIFT: state->input.keyFlyDown = false; break;
+					case SDLK_RSHIFT: state->input.keyFlyDown = false; break;
 				}
 				break;
 			case SDL_MOUSEMOTION:
@@ -103,33 +135,33 @@ static void update_player(GameState *state)
 
 	if(state->input.keyUp)
 	{
-		if(!world_is_blocking((int)(state->player.xPos + state->player.xDir * moveSpeed), (int)state->player.yPos))
+		if(state->noclip || !world_is_blocking((int)(state->player.xPos + state->player.xDir * moveSpeed), (int)state->player.yPos))
 			state->player.xPos += state->player.xDir * moveSpeed;
-		if(!world_is_blocking((int)state->player.xPos, (int)(state->player.yPos + state->player.yDir * moveSpeed)))
+		if(state->noclip || !world_is_blocking((int)state->player.xPos, (int)(state->player.yPos + state->player.yDir * moveSpeed)))
 			state->player.yPos += state->player.yDir * moveSpeed;
 	}
 
 	if(state->input.keyDown)
 	{
-		if(!world_is_blocking((int)(state->player.xPos - state->player.xDir * moveSpeed), (int)state->player.yPos))
+		if(state->noclip || !world_is_blocking((int)(state->player.xPos - state->player.xDir * moveSpeed), (int)state->player.yPos))
 			state->player.xPos -= state->player.xDir * moveSpeed;
-		if(!world_is_blocking((int)state->player.xPos, (int)(state->player.yPos - state->player.yDir * moveSpeed)))
+		if(state->noclip || !world_is_blocking((int)state->player.xPos, (int)(state->player.yPos - state->player.yDir * moveSpeed)))
 			state->player.yPos -= state->player.yDir * moveSpeed;
 	}
 
 	if(state->input.keyLeft)
 	{
-		if(!world_is_blocking((int)(state->player.xPos - state->player.xPlane * moveSpeed), (int)state->player.yPos))
+		if(state->noclip || !world_is_blocking((int)(state->player.xPos - state->player.xPlane * moveSpeed), (int)state->player.yPos))
 			state->player.xPos -= state->player.xPlane * moveSpeed;
-		if(!world_is_blocking((int)state->player.xPos, (int)(state->player.yPos - state->player.yPlane * moveSpeed)))
+		if(state->noclip || !world_is_blocking((int)state->player.xPos, (int)(state->player.yPos - state->player.yPlane * moveSpeed)))
 			state->player.yPos -= state->player.yPlane * moveSpeed;
 	}
 
 	if(state->input.keyRight)
 	{
-		if(!world_is_blocking((int)(state->player.xPos + state->player.xPlane * moveSpeed), (int)state->player.yPos))
+		if(state->noclip || !world_is_blocking((int)(state->player.xPos + state->player.xPlane * moveSpeed), (int)state->player.yPos))
 			state->player.xPos += state->player.xPlane * moveSpeed;
-		if(!world_is_blocking((int)state->player.xPos, (int)(state->player.yPos + state->player.yPlane * moveSpeed)))
+		if(state->noclip || !world_is_blocking((int)state->player.xPos, (int)(state->player.yPos + state->player.yPlane * moveSpeed)))
 			state->player.yPos += state->player.yPlane * moveSpeed;
 	}
 
@@ -142,6 +174,18 @@ static void update_player(GameState *state)
 		double prevXPlane = state->player.xPlane;
 		state->player.xPlane = state->player.xPlane * cos(state->input.dxYaw) - state->player.yPlane * sin(state->input.dxYaw);
 		state->player.yPlane = prevXPlane * sin(state->input.dxYaw) + state->player.yPlane * cos(state->input.dxYaw);
+	}
+
+	if (state->noclip) {
+		double flyStep = state->timing.frameTime * state->flySpeed;
+		if (state->input.keyFlyUp) {
+			state->camera_z += flyStep;
+		}
+		if (state->input.keyFlyDown) {
+			state->camera_z -= flyStep;
+		}
+		if (state->camera_z < state->minCameraZ) state->camera_z = state->minCameraZ;
+		if (state->camera_z > state->maxCameraZ) state->camera_z = state->maxCameraZ;
 	}
 }
 
@@ -157,6 +201,7 @@ static void render_frame(GameState *state, bool *textRenderErrorLogged)
 		state->player.yDir,
 		state->player.xPlane,
 		state->player.yPlane,
+		state->camera_z,
 		state->textures,
 		state->zbuffer
 	);
@@ -171,6 +216,7 @@ static void render_frame(GameState *state, bool *textRenderErrorLogged)
 		state->player.yDir,
 		state->player.xPlane,
 		state->player.yPlane,
+		state->camera_z,
 		state->sprites,
 		state->sprite_count,
 		state->textures,
@@ -201,15 +247,35 @@ static void render_frame(GameState *state, bool *textRenderErrorLogged)
 		char dirText[64];
 		char cellText[64];
 		char frameTimeText[64];
+		char mapText[320];
+		char noclipText[32];
+		char cameraZText[64];
 		snprintf(posText, sizeof(posText), "Pos: (%.1f, %.1f)", state->player.xPos, state->player.yPos);
 		snprintf(dirText, sizeof(dirText), "Dir: (%.2f, %.2f)", state->player.xDir, state->player.yDir);
 		snprintf(cellText, sizeof(cellText), "Cell: [%d, %d]", (int)state->player.xPos, (int)state->player.yPos);
 		snprintf(frameTimeText, sizeof(frameTimeText), "Frame: %.1f ms", state->timing.frameTime * 1000.0);
+		snprintf(noclipText, sizeof(noclipText), "Noclip: %s", state->noclip ? "ON" : "OFF");
+		snprintf(cameraZText, sizeof(cameraZText), "CamZ: %.2f", state->camera_z);
+		if (state->map_count > 0 && state->current_map_index >= 0 && state->current_map_index < state->map_count) {
+			snprintf(
+				mapText,
+				sizeof(mapText),
+				"Map: %s (%d/%d)",
+				state->map_paths[state->current_map_index],
+				state->current_map_index + 1,
+				state->map_count
+			);
+		} else {
+			snprintf(mapText, sizeof(mapText), "Map: (none)");
+		}
 		int timingY = 12 + TTF_FontLineSkip(state->font) * 5;
 		assets_draw_text(state->canvas, state->font, 12, debugY, posText, white);
 		assets_draw_text(state->canvas, state->font, 12, debugY + TTF_FontLineSkip(state->font), dirText, white);
 		assets_draw_text(state->canvas, state->font, 12, debugY + TTF_FontLineSkip(state->font) * 2, cellText, white);
 		assets_draw_text(state->canvas, state->font, 12, timingY, frameTimeText, white);
+		assets_draw_text(state->canvas, state->font, 12, timingY + TTF_FontLineSkip(state->font), noclipText, white);
+		assets_draw_text(state->canvas, state->font, 12, timingY + TTF_FontLineSkip(state->font) * 2, cameraZText, white);
+		assets_draw_text(state->canvas, state->font, 12, timingY + TTF_FontLineSkip(state->font) * 3, mapText, white);
 	}
 
 	SDL_UpdateWindowSurface(state->window);

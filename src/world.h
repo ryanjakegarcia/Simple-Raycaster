@@ -31,6 +31,17 @@ int world_get_tile(int x, int y);
 bool world_is_blocking(int x, int y);
 
 /**
+ * Load world map tile values from a text file.
+ *
+ * The loader reads MAP_WIDTH * MAP_HEIGHT integer values from the file.
+ * Extra non-numeric characters (braces, commas, whitespace) are ignored.
+ *
+ * \param path Path to map file.
+ * \returns true on success, false if file is missing/invalid.
+ */
+bool world_load_map(const char *path);
+
+/**
  * Collect empty (non-blocking) tiles from the world map.
  *
  * \param outTiles Output array for tile coordinates. Can be NULL to only count.

@@ -9,18 +9,23 @@
     "font_size": 18,
     "texture_directory": "images/"
   },
+  "map_path": "maps/m1.txt",
   "player": {
-    "start_x": 19.5,
-    "start_y": 1.5,
+    "start_x": 13.5,
+    "start_y": 11.5,
     "start_dir_x": 1.0,
     "start_dir_y": 0.0,
     "plane_x": 0.0,
-    "plane_y": 0.66
+    "plane_y": 0.66,
+    "start_z": 0.0
   },
   "input": {
     "mouse_sensitivity": 0.002
   },
   "gameplay": {
-    "move_speed_multiplier": 2.0
+    "move_speed_multiplier": 2.0,
+    "fly_speed": 2.0,
+    "min_camera_z": -0.75,
+    "max_camera_z": 0.75
   }
 }

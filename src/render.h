@@ -30,6 +30,7 @@ void render_walls(
 	double yDir,
 	double xPlane,
 	double yPlane,
+	double cameraZ,
 	Uint32 *textures[NUM_TEX],
 	double *zbuffer
 );
@@ -79,6 +80,7 @@ void render_sprites(
 	double yDir,
 	double xPlane,
 	double yPlane,
+	double cameraZ,
 	const Sprite *sprites,
 	int spriteCount,
 	Uint32 *textures[NUM_TEX],
