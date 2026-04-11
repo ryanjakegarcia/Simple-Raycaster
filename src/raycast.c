@@ -1,35 +1,12 @@
 #include <stdio.h> 
 #include <stdbool.h>
+#include <stdlib.h>
+#include <string.h>
 #include <SDL2/SDL.h>
 #include "raycast.h"
-
-int worldMap[MAP_WIDTH][MAP_HEIGHT]=
-{
-  {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
-  {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-  {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-  {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-  {1,0,0,0,0,0,2,2,2,2,2,0,0,0,0,3,0,3,0,3,0,0,0,1},
-  {1,0,0,0,0,0,2,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,1},
-  {1,0,0,0,0,0,2,0,0,0,2,0,0,0,0,3,0,0,0,3,0,0,0,1},
-  {1,0,0,0,0,0,2,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,1},
-  {1,0,0,0,0,0,2,2,0,2,2,0,0,0,0,3,0,3,0,3,0,0,0,1},
-  {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-  {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-  {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-  {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-  {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-  {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-  {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-  {1,4,4,4,4,4,4,4,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-  {1,4,0,4,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-  {1,4,0,0,0,0,5,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-  {1,4,0,4,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-  {1,4,0,4,4,4,4,4,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-  {1,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-  {1,4,4,4,4,4,4,4,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-  {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
-};
+#include "config.h"
+#include "assets.h"
+#include "world.h"
 
 bool done = false;
 
@@ -72,7 +49,7 @@ void draw_minimap(double xPos, double yPos, double xDir, double yDir, SDL_Surfac
 
     for (int mapY = 0; mapY < MAP_HEIGHT; mapY++) {
         for (int mapX = 0; mapX < MAP_WIDTH; mapX++) {
-            if (worldMap[mapX][mapY] > 0) {
+            if (world_get_tile(mapX, mapY) > 0) {
                 int px = minimapX + (int)(mapX * scale);
                 int py = minimapY + (int)(mapY * scale);
                 int tileSize = (int)scale + 1;
@@ -106,11 +83,11 @@ int main()
 
     bool keyUp    = false;
     bool keyDown  = false;
-    double mouseSensitivity = 0.0025;
+    double mouseSensitivity = 0.002;
     double dxYaw = 0.0;
     double pitchOffset = 0.0;
     double pitchSensitivity = 0.55;
-    double maxPitchOffset =  SCREEN_HEIGHT * 0.45;
+    double maxPitchOffset =  SCREEN_HEIGHT * 0.75;
 
     SDL_Init(SDL_INIT_VIDEO);
 
@@ -122,6 +99,12 @@ int main()
         SCREEN_HEIGHT,
         SDL_WINDOW_RESIZABLE
     );
+
+    TTF_Font *font = NULL;
+    if (!assets_init_font(&font, "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 18)) {
+        return 1;
+    }
+
     SDL_ShowWindow(window);
     SDL_MaximizeWindow(window);
     SDL_Surface *canvas = SDL_GetWindowSurface(window);
@@ -130,6 +113,52 @@ int main()
     SDL_SetRelativeMouseMode(relMouse);
 
     SDL_GetWindowSize(window, &windowWidth, &windowHeight);
+
+    Uint32 *buffer = malloc((size_t)windowHeight * (size_t)windowWidth * sizeof(*buffer));
+    Uint32 *textures[NUM_TEX] = {0};
+
+    // for(int x = 0; x < TEX_WIDTH; x++)
+    // {
+    //     for(int y = 0; y < TEX_HEIGHT; y++)
+    //     {
+    //         int xorcolor = (x * 256 / TEX_WIDTH) ^ (y * 256 / TEX_HEIGHT);
+    //         //int xcolor = x * 256 / TEX_WIDTH;
+    //         int ycolor = y * 256 / TEX_HEIGHT;
+    //         int xycolor = y * 128 / TEX_HEIGHT + x * 128 / TEX_WIDTH;
+    //         textures[0][TEX_WIDTH * y + x] = 65536 * 254 * (x != y && x != TEX_WIDTH - y); //flat red texture with black cross
+    //         textures[1][TEX_WIDTH * y + x] = xycolor + 256 * xycolor + 65536 * xycolor; //sloped greyscale
+    //         textures[2][TEX_WIDTH * y + x] = 256 * xycolor + 65536 * xycolor; //sloped yellow gradient
+    //         textures[3][TEX_WIDTH * y + x] = xorcolor + 256 * xorcolor + 65536 * xorcolor; //xor greyscale
+    //         textures[4][TEX_WIDTH * y + x] = 256 * xorcolor; //xor green
+    //         textures[5][TEX_WIDTH * y + x] = 65536 * 192 * (x % 16 && y % 16); //red bricks
+    //         textures[6][TEX_WIDTH * y + x] = 65536 * ycolor; //red gradient
+    //         textures[7][TEX_WIDTH * y + x] = 128 + 256 * 128 + 65536 * 128; //flat grey texture
+    //     }
+    // }
+
+    if(!assets_init_textures(textures))
+    {
+        done = true;
+    }
+
+    // Disabled transpose pass because it rotates textures with the current sampler.
+    // for(size_t i = 0; i < 8; i++)
+    // {
+    //     for(size_t x = 0; x < TEX_HEIGHT; x++)
+    //     {
+    //         for(size_t y = 0; y < x; y++)
+    //         {
+    //             Uint32 tmp = textures[i][TEX_HEIGHT * y + x];
+    //             textures[i][TEX_HEIGHT * y + x] = textures[i][TEX_HEIGHT * x + y];
+    //             textures[i][TEX_HEIGHT * x + y] = tmp;
+    //         }
+    //     }
+    // }
+
+    int frameCount = 0;
+    double totalFrameTime = 0.0;
+    double avgFps = 0.0;
+    bool textRenderErrorLogged = false;
 
     while(!done)
     {
@@ -164,18 +193,22 @@ int main()
                     break;
                 case SDL_MOUSEMOTION:
                     dxYaw += event.motion.xrel * mouseSensitivity;
-                    pitchOffset -= event.motion.yrel * pitchSensitivity;
-
-                    if(pitchOffset > maxPitchOffset) pitchOffset = maxPitchOffset;
-                    if(pitchOffset < -maxPitchOffset) pitchOffset = -maxPitchOffset;
+                    // pitchOffset -= event.motion.yrel * pitchSensitivity;
+                    // if(pitchOffset > maxPitchOffset) pitchOffset = maxPitchOffset;
+                    // if(pitchOffset < -maxPitchOffset) pitchOffset = -maxPitchOffset;
                     break;
-                case SDL_WINDOWEVENT:
+                case SDL_WINDOWEVENT: //resize
                     switch(event.window.event)
                     {
                         case SDL_WINDOWEVENT_SIZE_CHANGED:
                             SDL_GetWindowSize(window, &windowWidth, &windowHeight);
                             canvas = SDL_GetWindowSurface(window);
-                            maxPitchOffset = windowHeight * 0.45;
+                            // maxPitchOffset = windowHeight * 0.75;
+                            free(buffer);
+                            buffer = malloc((size_t)windowHeight * (size_t)windowWidth * sizeof(*buffer));
+                            if(!buffer)
+                                done = true;
+                            break;
                     }
                     
             }
@@ -242,7 +275,7 @@ int main()
                     side = 1;
                 }
 
-                if(worldMap[xMap][yMap] > 0) hit = 1;
+                if(world_is_blocking(xMap, yMap)) hit = 1;
             }
 
             if(side == 0) perpWallDist = (xLateral - dx);
@@ -250,52 +283,99 @@ int main()
 
             int lineHeight = (int)(windowHeight / perpWallDist);
 
-            int drawStart = -lineHeight / 2 + windowHeight / 2 + (int)pitchOffset;
+            // int drawStart = -lineHeight / 2 + windowHeight / 2 + (int)pitchOffset;
+            int drawStart = -lineHeight / 2 + windowHeight / 2;
             if(drawStart < 0) drawStart = 0;
-            int drawEnd = lineHeight / 2 + windowHeight / 2 + (int)pitchOffset;
+            // int drawEnd = lineHeight / 2 + windowHeight / 2 + (int)pitchOffset;
+            int drawEnd = lineHeight / 2 + windowHeight / 2;
             if(drawEnd >= windowHeight) drawEnd = windowHeight - 1;
 
-            Uint32 color;
-            switch(worldMap[xMap][yMap])
+            // Uint32 color;
+            // switch(worldMap[xMap][yMap])
+            // {
+            //     case 1: color = RED;     break;
+            //     case 2: color = GREEN;   break;
+            //     case 3: color = BLUE;    break;
+            //     case 4: color = WHITE;   break;
+            //     default: color = YELLOW; break;
+            // }
+
+            //if(side == 1) { color = darken_color(color); }
+
+            int texNum = world_get_tile(xMap, yMap) - 1;
+
+            double wallX;
+            if(side == 0) wallX = yPos + perpWallDist * yRayDir;
+            else          wallX = xPos + perpWallDist * xRayDir;
+            wallX -= floor((wallX));
+
+            int texX = (int)(wallX * (double)TEX_WIDTH);
+            if(side == 0 && xRayDir > 0) texX = TEX_WIDTH - texX - 1;
+            if(side == 1 && yRayDir < 0) texX = TEX_WIDTH - texX - 1;
+
+            double step = 1.0 * TEX_HEIGHT / lineHeight;
+
+            double texPos = (drawStart - windowHeight / 2 + lineHeight / 2) * step;
+            for(int y = drawStart; y < drawEnd; y++)
             {
-                case 1: color = RED;     break;
-                case 2: color = GREEN;   break;
-                case 3: color = BLUE;    break;
-                case 4: color = WHITE;   break;
-                default: color = YELLOW; break;
+                int texY = (int)texPos & (TEX_HEIGHT - 1);
+                texPos += step;
+                Uint32 color = textures[texNum][TEX_HEIGHT * texY + texX];
+                if(side == 1) color = darken_color(color);
+                buffer[y * windowWidth + x] = color;
             }
 
-            if(side == 1) { color = darken_color(color); }
-
-            draw_vert(x, drawStart, drawEnd, canvas, color);
+            //draw_vert(x, drawStart, drawEnd, canvas, color);
         }
-        
-        // draw_minimap(xPos, yPos, xDir, yDir, canvas);
-        
+
+        if(SDL_MUSTLOCK(canvas)) SDL_LockSurface(canvas);
+        memcpy(canvas->pixels, buffer, (size_t)windowHeight * (size_t)windowWidth * sizeof(Uint32));
+        if(SDL_MUSTLOCK(canvas)) SDL_UnlockSurface(canvas);
+
         prevTime = time;
         time = SDL_GetTicks64();
         double frameTime = (time - prevTime) / 1000.0;
-        //double fps = 1.0 / frameTime;
-        //printf("FPS: %.2f\n", fps);
+        double fps = (frameTime > 0.0) ? (1.0 / frameTime) : 0.0;
+        frameCount += 1;
+        totalFrameTime += frameTime;
+        if(totalFrameTime > 0) avgFps = frameCount / totalFrameTime;
+
+        char fpsText[64];
+        char avgFpsText[64];
+        snprintf(fpsText, sizeof(fpsText), "FPS: %.2f", fps);
+        snprintf(avgFpsText, sizeof(avgFpsText), "AVG FPS: %.2f", avgFps);
+        SDL_Color white = {255, 255, 255, 255};
+        bool textOk = true;
+        textOk = assets_draw_text(canvas, font, 12, 12, fpsText, white) && textOk;
+        textOk = assets_draw_text(canvas, font, 12, 12 + TTF_FontLineSkip(font), avgFpsText, white) && textOk;
+        if(!textOk && !textRenderErrorLogged)
+        {
+            fprintf(stderr, "assets_draw_text failed; text overlay may be missing\n");
+            textRenderErrorLogged = true;
+        }
+
+        SDL_UpdateWindowSurface(window);
+
+        memset(buffer, 0, (size_t)windowHeight * (size_t)windowWidth * sizeof(*buffer));
 
         //double dotProduct = xDir * xPlane + yDir * yPlane;
         //printf("Perpendicularity check (should be ~0): %.6f\n", dotProduct);
 
-        SDL_UpdateWindowSurface(window);
+        //SDL_UpdateWindowSurface(window);
 
-        double moveSpeed = frameTime * 5.0;
+        double moveSpeed = frameTime * 2.0;
         //double rotSpeed = frameTime * 3.0;
 
         if(keyUp)
         {
-            if(worldMap[(int)(xPos + xDir * moveSpeed)][(int)yPos] == false) xPos += xDir * moveSpeed;
-            if(worldMap[(int)xPos][(int)(yPos + yDir * moveSpeed)] == false) yPos += yDir * moveSpeed;
+            if(!world_is_blocking((int)(xPos + xDir * moveSpeed), (int)yPos)) xPos += xDir * moveSpeed;
+            if(!world_is_blocking((int)xPos, (int)(yPos + yDir * moveSpeed))) yPos += yDir * moveSpeed;
         }
 
         if(keyDown)
         {
-            if(worldMap[(int)(xPos - xDir * moveSpeed)][(int)yPos] == false) xPos -= xDir * moveSpeed;
-            if(worldMap[(int)xPos][(int)(yPos - yDir * moveSpeed)] == false) yPos -= yDir * moveSpeed;
+            if(!world_is_blocking((int)(xPos - xDir * moveSpeed), (int)yPos)) xPos -= xDir * moveSpeed;
+            if(!world_is_blocking((int)xPos, (int)(yPos - yDir * moveSpeed))) yPos -= yDir * moveSpeed;
         }
 
         if(dxYaw != 0.0)
@@ -310,6 +390,12 @@ int main()
         }
     }
 
+    free(buffer);
+    assets_shutdown_textures(textures);
+
+    SDL_DestroyWindow(window);
+
+    assets_shutdown_font(font);
     SDL_Quit();
     return 0;
 }
