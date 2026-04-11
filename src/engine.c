@@ -27,7 +27,10 @@ static void handle_events(GameState *state)
 					case SDLK_w:      state->input.keyUp = true; break;
 					case SDLK_DOWN:   state->input.keyDown = true; break;
 					case SDLK_s:      state->input.keyDown = true; break;
+					case SDLK_a:      state->input.keyLeft = true; break;
+					case SDLK_d:      state->input.keyRight = true; break;
 					case SDLK_ESCAPE: state->done = true; break;
+					case SDLK_BACKQUOTE: state->debugMode = !state->debugMode; break;
 					case SDLK_TAB:
 						state->input.relMouse = !state->input.relMouse;
 						SDL_SetRelativeMouseMode(state->input.relMouse);
@@ -42,6 +45,8 @@ static void handle_events(GameState *state)
 					case SDLK_w:    state->input.keyUp = false; break;
 					case SDLK_DOWN: state->input.keyDown = false; break;
 					case SDLK_s:    state->input.keyDown = false; break;
+					case SDLK_a:    state->input.keyLeft = false; break;
+					case SDLK_d:    state->input.keyRight = false; break;
 				}
 				break;
 			case SDL_MOUSEMOTION:
@@ -99,7 +104,21 @@ static void update_player(GameState *state)
 			state->player.yPos -= state->player.yDir * moveSpeed;
 	}
 
-	if(state->input.dxYaw != 0.0)
+	if(state->input.keyLeft)
+	{
+		if(!world_is_blocking((int)(state->player.xPos - state->player.xPlane * moveSpeed), (int)state->player.yPos))
+			state->player.xPos -= state->player.xPlane * moveSpeed;
+		if(!world_is_blocking((int)state->player.xPos, (int)(state->player.yPos - state->player.yPlane * moveSpeed)))
+			state->player.yPos -= state->player.yPlane * moveSpeed;
+	}
+
+	if(state->input.keyRight)
+	{
+		if(!world_is_blocking((int)(state->player.xPos + state->player.xPlane * moveSpeed), (int)state->player.yPos))
+			state->player.xPos += state->player.xPlane * moveSpeed;
+		if(!world_is_blocking((int)state->player.xPos, (int)(state->player.yPos + state->player.yPlane * moveSpeed)))
+			state->player.yPos += state->player.yPlane * moveSpeed;
+	}
 	{
 		double prevXDir = state->player.xDir;
 		state->player.xDir = state->player.xDir * cos(-state->input.dxYaw) - state->player.yDir * sin(-state->input.dxYaw);
@@ -141,6 +160,20 @@ static void render_frame(GameState *state, bool *textRenderErrorLogged)
 	{
 		fprintf(stderr, "assets_draw_text failed; text overlay may be missing\n");
 		*textRenderErrorLogged = true;
+	}
+
+	if(state->debugMode)
+	{
+		int debugY = 12 + TTF_FontLineSkip(state->font) * 2;
+		char posText[64];
+		char dirText[64];
+		char cellText[64];
+		snprintf(posText, sizeof(posText), "Pos: (%.1f, %.1f)", state->player.xPos, state->player.yPos);
+		snprintf(dirText, sizeof(dirText), "Dir: (%.2f, %.2f)", state->player.xDir, state->player.yDir);
+		snprintf(cellText, sizeof(cellText), "Cell: [%d, %d]", (int)state->player.xPos, (int)state->player.yPos);
+		assets_draw_text(state->canvas, state->font, 12, debugY, posText, white);
+		assets_draw_text(state->canvas, state->font, 12, debugY + TTF_FontLineSkip(state->font), dirText, white);
+		assets_draw_text(state->canvas, state->font, 12, debugY + TTF_FontLineSkip(state->font) * 2, cellText, white);
 	}
 
 	SDL_UpdateWindowSurface(state->window);

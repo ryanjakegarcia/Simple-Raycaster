@@ -16,6 +16,8 @@ typedef struct PlayerState {
 typedef struct InputState {
     bool keyUp;
     bool keyDown;
+    bool keyLeft;
+    bool keyRight;
     bool relMouse;
     double dxYaw;
     double mouseSensitivity;
@@ -33,6 +35,7 @@ typedef struct TimeState {
 
 typedef struct GameState {
     bool done;
+    bool debugMode;
     SDL_Window *window;
     SDL_Surface *canvas;
     TTF_Font *font;
