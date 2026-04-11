@@ -83,6 +83,11 @@ bool config_load(const char *path, GameConfig *out)
 {
 	if (!out) return false;
 
+	out->window.title = NULL;
+	out->assets.font_path = NULL;
+	out->assets.texture_directory = NULL;
+	out->map_path = NULL;
+
 	char *json = read_file(path);
 	if (!json) {
 		fprintf(stderr, "config_load: failed to read %s\n", path);
@@ -122,4 +127,21 @@ bool config_load(const char *path, GameConfig *out)
 
 	free(json);
 	return true;
+}
+
+void config_free(GameConfig *cfg)
+{
+	if (!cfg) {
+		return;
+	}
+
+	free((void *)cfg->window.title);
+	free((void *)cfg->assets.font_path);
+	free((void *)cfg->assets.texture_directory);
+	free((void *)cfg->map_path);
+
+	cfg->window.title = NULL;
+	cfg->assets.font_path = NULL;
+	cfg->assets.texture_directory = NULL;
+	cfg->map_path = NULL;
 }

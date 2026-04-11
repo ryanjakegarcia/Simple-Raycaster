@@ -13,4 +13,11 @@
  */
 bool config_load(const char *path, GameConfig *out);
 
+/**
+ * Release any heap allocations owned by a GameConfig.
+ *
+ * \\param cfg Pointer to config struct previously filled by config_load.
+ */
+void config_free(GameConfig *cfg);
+
 #endif

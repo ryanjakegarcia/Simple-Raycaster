@@ -36,6 +36,30 @@ static int nearest_empty_tile(
 	return best;
 }
 
+static void reset_player_to_nearest_empty_tile(GameState *state)
+{
+	WorldTile emptyTiles[MAP_WIDTH * MAP_HEIGHT];
+	int emptyCount = world_get_empty_tiles(emptyTiles, MAP_WIDTH * MAP_HEIGHT);
+	if (emptyCount <= 0) {
+		return;
+	}
+
+	int spawnIndex = nearest_empty_tile(
+		emptyTiles,
+		emptyCount,
+		state->player.xPos,
+		state->player.yPos,
+		-1,
+		-1
+	);
+	if (spawnIndex < 0) {
+		return;
+	}
+
+	state->player.xPos = (double)emptyTiles[spawnIndex].x + 0.5;
+	state->player.yPos = (double)emptyTiles[spawnIndex].y + 0.5;
+}
+
 void game_state_prepare_test_scene(GameState *state, bool resetPlayer)
 {
 	if (!state) {
@@ -103,6 +127,66 @@ void game_state_prepare_test_scene(GameState *state, bool resetPlayer)
 	}
 }
 
+bool game_state_load_map_path(GameState *state, const char *path, bool applySpawnAndReset)
+{
+	if (!state || !path || path[0] == '\0') {
+		return false;
+	}
+
+	double spawnX = 0.0;
+	double spawnY = 0.0;
+	double spawnZ = 0.0;
+	bool hasSpawn = false;
+	if (!world_load_map_reference(path, &spawnX, &spawnY, &spawnZ, &hasSpawn)) {
+		return false;
+	}
+
+	if (applySpawnAndReset && hasSpawn) {
+		state->player.xPos = spawnX;
+		state->player.yPos = spawnY;
+		if (spawnZ < state->minCameraZ) spawnZ = state->minCameraZ;
+		if (spawnZ > state->maxCameraZ) spawnZ = state->maxCameraZ;
+		state->camera_z = spawnZ;
+	} else if (applySpawnAndReset) {
+		reset_player_to_nearest_empty_tile(state);
+	}
+
+	if (applySpawnAndReset) {
+		WorldSpriteEntity mapSprites[MAX_SPRITES];
+		int mapSpriteCount = world_load_map_sprite_entities(path, mapSprites, MAX_SPRITES);
+		if (mapSpriteCount > 0) {
+			state->sprite_count = mapSpriteCount;
+			for (int i = 0; i < mapSpriteCount; i++) {
+				state->sprites[i].x = mapSprites[i].x;
+				state->sprites[i].y = mapSprites[i].y;
+				state->sprites[i].texture_id = mapSprites[i].texture_id;
+				state->sprites[i].size = mapSprites[i].size;
+				state->sprites[i].flags = mapSprites[i].flags;
+			}
+		} else {
+			game_state_prepare_test_scene(state, false);
+		}
+	}
+
+	return true;
+}
+
+static bool add_map_path(GameState *state, const char *path)
+{
+	if (state->map_count >= MAX_MAPS) {
+		return false;
+	}
+
+	size_t len = strlen(path);
+	if (len + 1 > MAX_MAP_PATH_LEN) {
+		return false;
+	}
+
+	memcpy(state->map_paths[state->map_count], path, len + 1);
+	state->map_count += 1;
+	return true;
+}
+
 static void discover_maps(GameState *state)
 {
 	DIR *dir = opendir("maps");
@@ -110,29 +194,71 @@ static void discover_maps(GameState *state)
 		return;
 	}
 
+	state->map_count = 0;
+	bool foundPackages = false;
+
 	struct dirent *ent;
 	while ((ent = readdir(dir)) != NULL) {
 		if (ent->d_name[0] == '.') {
 			continue;
 		}
 
-		size_t len = strlen(ent->d_name);
-		if (len < 4 || strcmp(ent->d_name + len - 4, ".txt") != 0) {
+		char dirPath[MAX_MAP_PATH_LEN];
+		if (snprintf(dirPath, sizeof(dirPath), "maps/%s", ent->d_name) >= (int)sizeof(dirPath)) {
 			continue;
 		}
 
-		if (state->map_count >= MAX_MAPS) {
+		DIR *sub = opendir(dirPath);
+		if (!sub) {
+			continue;
+		}
+		closedir(sub);
+
+		char manifestPath[MAX_MAP_PATH_LEN];
+		if (snprintf(manifestPath, sizeof(manifestPath), "%s/map.json", dirPath) >= (int)sizeof(manifestPath)) {
+			continue;
+		}
+
+		FILE *f = fopen(manifestPath, "r");
+		if (!f) {
+			continue;
+		}
+		fclose(f);
+
+		if (!add_map_path(state, manifestPath)) {
 			break;
 		}
+		foundPackages = true;
+	}
 
-		if (len + 5 > MAX_MAP_PATH_LEN) {
-			continue;
+	closedir(dir);
+
+	if (!foundPackages) {
+		dir = opendir("maps");
+		if (!dir) {
+			return;
 		}
 
-		char *dst = state->map_paths[state->map_count];
-		memcpy(dst, "maps/", 5);
-		memcpy(dst + 5, ent->d_name, len + 1);
-		state->map_count += 1;
+		while ((ent = readdir(dir)) != NULL) {
+			if (ent->d_name[0] == '.') {
+				continue;
+			}
+
+			size_t len = strlen(ent->d_name);
+			if (len < 4 || strcmp(ent->d_name + len - 4, ".txt") != 0) {
+				continue;
+			}
+
+			char legacyPath[MAX_MAP_PATH_LEN];
+			if (snprintf(legacyPath, sizeof(legacyPath), "maps/%s", ent->d_name) >= (int)sizeof(legacyPath)) {
+				continue;
+			}
+
+			if (!add_map_path(state, legacyPath)) {
+				break;
+			}
+		}
+		closedir(dir);
 	}
 
 	for (int i = 0; i < state->map_count - 1; i++) {
@@ -145,8 +271,6 @@ static void discover_maps(GameState *state)
 			}
 		}
 	}
-
-	closedir(dir);
 }
 
 GameState* game_state_create(GameConfig *cfg)
@@ -158,10 +282,30 @@ GameState* game_state_create(GameConfig *cfg)
 
 	memset(state, 0, sizeof(GameState));
 	state->current_map_index = 0;
+	state->player.xPos = cfg->player.start_x;
+	state->player.yPos = cfg->player.start_y;
+	state->player.xDir = cfg->player.start_dir_x;
+	state->player.yDir = cfg->player.start_dir_y;
+	state->player.xPlane = cfg->player.plane_x;
+	state->player.yPlane = cfg->player.plane_y;
+	state->camera_z = cfg->player.start_z;
+	state->player.pitch = 0.0;
+	state->flySpeed = (cfg->gameplay.fly_speed > 0.0) ? cfg->gameplay.fly_speed : 2.0;
+	state->minCameraZ = cfg->gameplay.min_camera_z;
+	state->maxCameraZ = cfg->gameplay.max_camera_z;
+	state->minPitch = -1.0;
+	state->maxPitch = 1.0;
+	if (state->maxCameraZ <= state->minCameraZ) {
+		state->minCameraZ = -0.75;
+		state->maxCameraZ = 0.75;
+	}
+	if (state->camera_z < state->minCameraZ) state->camera_z = state->minCameraZ;
+	if (state->camera_z > state->maxCameraZ) state->camera_z = state->maxCameraZ;
+
 	discover_maps(state);
 
 	if (cfg->map_path && cfg->map_path[0] != '\0') {
-		if (!world_load_map(cfg->map_path)) {
+		if (!game_state_load_map_path(state, cfg->map_path, true)) {
 			fprintf(stderr, "warning: failed to load map '%s', using built-in map\n", cfg->map_path);
 		}
 
@@ -207,27 +351,10 @@ GameState* game_state_create(GameConfig *cfg)
 		return NULL;
 	}
 
-	state->player.xPos = cfg->player.start_x;
-	state->player.yPos = cfg->player.start_y;
-	state->player.xDir = cfg->player.start_dir_x;
-	state->player.yDir = cfg->player.start_dir_y;
-	state->player.xPlane = cfg->player.plane_x;
-	state->player.yPlane = cfg->player.plane_y;
-
 	state->input.relMouse = true;
 	state->input.mouseSensitivity = cfg->input.mouse_sensitivity;
 
 	state->timing.moveSpeedMultiplier = cfg->gameplay.move_speed_multiplier;
-	state->flySpeed = (cfg->gameplay.fly_speed > 0.0) ? cfg->gameplay.fly_speed : 2.0;
-	state->minCameraZ = cfg->gameplay.min_camera_z;
-	state->maxCameraZ = cfg->gameplay.max_camera_z;
-	if (state->maxCameraZ <= state->minCameraZ) {
-		state->minCameraZ = -0.75;
-		state->maxCameraZ = 0.75;
-	}
-	state->camera_z = cfg->player.start_z;
-	if (state->camera_z < state->minCameraZ) state->camera_z = state->minCameraZ;
-	if (state->camera_z > state->maxCameraZ) state->camera_z = state->maxCameraZ;
 
 	if (!assets_init_textures(state->textures)) {
 		free(state->buffer);
@@ -248,7 +375,9 @@ GameState* game_state_create(GameConfig *cfg)
         return NULL;
     }
 
-	game_state_prepare_test_scene(state, false);
+	if (state->sprite_count == 0) {
+		game_state_prepare_test_scene(state, false);
+	}
 
 	return state;
 }

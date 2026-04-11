@@ -1,0 +1,36 @@
+{
+  "id": "m3",
+  "name": "Map 3",
+  "base_layer": "base_layer.txt",
+  "layers": [
+    {
+      "id": "base",
+      "type": "walls",
+      "grid": "base_layer.txt",
+      "z": 0
+    }
+  ],
+  "default_spawn": {
+    "x": 13.5,
+    "y": 11.5,
+    "z": 0.0
+  },
+  "entities": [
+    {
+      "kind": "sprite",
+      "x": 12.5,
+      "y": 11.5,
+      "texture_id": 0,
+      "size": 1.0,
+      "flags": 1
+    },
+    {
+      "kind": "sprite",
+      "x": 14.5,
+      "y": 11.5,
+      "texture_id": 1,
+      "size": 1.0,
+      "flags": 1
+    }
+  ]
+}

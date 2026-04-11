@@ -19,6 +19,7 @@ typedef struct PlayerState {
     double xPos, yPos;
     double xDir, yDir;
     double xPlane, yPlane;
+    double pitch;
 }PlayerState;
 
 typedef struct InputState {
@@ -30,6 +31,7 @@ typedef struct InputState {
     bool keyFlyDown;
     bool relMouse;
     double dxYaw;
+    double dxPitch;
     double mouseSensitivity;
 }InputState;
 
@@ -68,6 +70,8 @@ typedef struct GameState {
     double flySpeed;
     double minCameraZ;
     double maxCameraZ;
+    double minPitch;
+    double maxPitch;
 
     PlayerState player;
     InputState input;
@@ -89,6 +93,14 @@ GameState* game_state_create(GameConfig *cfg);
  * \param resetPlayer If true, player is moved to nearest valid empty tile.
  */
 void game_state_prepare_test_scene(GameState *state, bool resetPlayer);
+
+/**
+ * Load a map reference path (.txt or map.json package reference).
+ *
+ * If applySpawnAndReset is true, map default spawn is used when present,
+ * otherwise player position is reset to a nearby valid empty tile.
+ */
+bool game_state_load_map_path(GameState *state, const char *path, bool applySpawnAndReset);
 
 /**
  * Destroy and free a GameState.

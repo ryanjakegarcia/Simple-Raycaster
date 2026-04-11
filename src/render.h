@@ -31,8 +31,39 @@ void render_walls(
 	double xPlane,
 	double yPlane,
 	double cameraZ,
+	double pitch,
 	Uint32 *textures[NUM_TEX],
 	double *zbuffer
+);
+
+/**
+ * Render textured floor and ceiling using scanline floor casting.
+ *
+ * \param buffer Output pixel buffer in row-major order.
+ * \param windowWidth Current render width in pixels.
+ * \param windowHeight Current render height in pixels.
+ * \param xPos Player/camera world X position.
+ * \param yPos Player/camera world Y position.
+ * \param xDir Camera direction X.
+ * \param yDir Camera direction Y.
+ * \param xPlane Camera plane X.
+ * \param yPlane Camera plane Y.
+ * \param cameraZ Camera height offset used for vertical projection shift.
+ * \param textures Texture table.
+ */
+void render_floor_ceiling(
+	Uint32 *buffer,
+	int windowWidth,
+	int windowHeight,
+	double xPos,
+	double yPos,
+	double xDir,
+	double yDir,
+	double xPlane,
+	double yPlane,
+	double cameraZ,
+	double pitch,
+	Uint32 *textures[NUM_TEX]
 );
 
 /**
@@ -81,6 +112,7 @@ void render_sprites(
 	double xPlane,
 	double yPlane,
 	double cameraZ,
+	double pitch,
 	const Sprite *sprites,
 	int spriteCount,
 	Uint32 *textures[NUM_TEX],

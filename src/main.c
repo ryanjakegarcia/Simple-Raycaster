@@ -20,6 +20,7 @@ int main(void)
 	GameState *state = game_state_create(&cfg);
 	if (!state) {
 		fprintf(stderr, "Failed to create game state\n");
+		config_free(&cfg);
 		SDL_Quit();
 		return 1;
 	}
@@ -27,6 +28,7 @@ int main(void)
 	engine_run(state);
 
 	game_state_destroy(state);
+	config_free(&cfg);
 	SDL_Quit();
 	return 0;
 }

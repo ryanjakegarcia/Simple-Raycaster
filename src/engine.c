@@ -23,9 +23,8 @@ static void cycle_map(GameState *state, int direction)
 		next = 0;
 	}
 
-	if (world_load_map(state->map_paths[next])) {
+	if (game_state_load_map_path(state, state->map_paths[next], true)) {
 		state->current_map_index = next;
-		game_state_prepare_test_scene(state, true);
 		fprintf(stderr, "loaded map: %s\n", state->map_paths[next]);
 	} else {
 		fprintf(stderr, "failed to load map: %s\n", state->map_paths[next]);
@@ -35,6 +34,7 @@ static void cycle_map(GameState *state, int direction)
 static void handle_events(GameState *state)
 {
 	state->input.dxYaw = 0.0;
+	state->input.dxPitch = 0.0;
 	SDL_Event event;
 	while(SDL_PollEvent(&event))
 	{
@@ -83,6 +83,7 @@ static void handle_events(GameState *state)
 				break;
 			case SDL_MOUSEMOTION:
 				state->input.dxYaw += event.motion.xrel * state->input.mouseSensitivity;
+				state->input.dxPitch += event.motion.yrel * state->input.mouseSensitivity;
 				break;
 			case SDL_WINDOWEVENT:
 				switch(event.window.event)
@@ -176,6 +177,13 @@ static void update_player(GameState *state)
 		state->player.yPlane = prevXPlane * sin(state->input.dxYaw) + state->player.yPlane * cos(state->input.dxYaw);
 	}
 
+	if(state->input.dxPitch != 0.0)
+	{
+		state->player.pitch += state->input.dxPitch;
+		if (state->player.pitch < state->minPitch) state->player.pitch = state->minPitch;
+		if (state->player.pitch > state->maxPitch) state->player.pitch = state->maxPitch;
+	}
+
 	if (state->noclip) {
 		double flyStep = state->timing.frameTime * state->flySpeed;
 		if (state->input.keyFlyUp) {
@@ -191,6 +199,21 @@ static void update_player(GameState *state)
 
 static void render_frame(GameState *state, bool *textRenderErrorLogged)
 {
+	render_floor_ceiling(
+		state->buffer,
+		state->windowWidth,
+		state->windowHeight,
+		state->player.xPos,
+		state->player.yPos,
+		state->player.xDir,
+		state->player.yDir,
+		state->player.xPlane,
+		state->player.yPlane,
+		state->camera_z,
+		state->player.pitch,
+		state->textures
+	);
+
 	render_walls(
 		state->buffer,
 		state->windowWidth,
@@ -202,6 +225,7 @@ static void render_frame(GameState *state, bool *textRenderErrorLogged)
 		state->player.xPlane,
 		state->player.yPlane,
 		state->camera_z,
+		state->player.pitch,
 		state->textures,
 		state->zbuffer
 	);
@@ -217,6 +241,7 @@ static void render_frame(GameState *state, bool *textRenderErrorLogged)
 		state->player.xPlane,
 		state->player.yPlane,
 		state->camera_z,
+		state->player.pitch,
 		state->sprites,
 		state->sprite_count,
 		state->textures,
